@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CardScore · Cómo funciona y cómo replicarlo</title>
+<link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root { --mor:#7c3aed; --azul:#3b82f6; --A:#ef4444; --B:#3b82f6; --C:#f59e0b; --D:#22c55e; --txt:#2d2a4a; --gris:#6b6987; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Nunito',system-ui,sans-serif; font-weight:600; color:var(--txt); background:#eef0ff; }
+  .hoja { max-width:1000px; margin:0 auto; padding:28px; }
+  h1, h2 { font-family:'Titan One','Nunito',sans-serif; font-weight:400; margin:0; }
+  .cab { background:linear-gradient(135deg,#6d28d9,#9333ea 55%,#3b82f6); color:#fff; border-radius:26px; padding:30px 34px; box-shadow:0 6px 0 rgba(0,0,0,.15); }
+  .cab h1 { font-size:2.6rem; text-shadow:0 3px 0 rgba(0,0,0,.2); }
+  .cab p { font-size:1.15rem; margin:8px 0 0; max-width:720px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .chips span { background:rgba(255,255,255,.2); padding:5px 12px; border-radius:999px; font-weight:800; font-size:.9rem; }
+  section { background:#fff; border-radius:22px; padding:24px 26px; margin-top:18px; box-shadow:0 5px 0 rgba(45,42,74,.08); }
+  h2 { color:var(--mor); font-size:1.5rem; margin-bottom:14px; }
+  h2 .n { display:inline-grid; place-items:center; width:38px; height:38px; border-radius:12px; background:var(--mor); color:#fff; margin-right:8px; font-size:1.2rem; vertical-align:middle; }
+  /* Diagrama */
+  .flujo { display:grid; grid-template-columns:1fr auto 1fr auto 1fr auto 1fr; align-items:center; gap:8px; }
+  .nodo { border-radius:18px; padding:16px 12px; text-align:center; color:#fff; box-shadow:inset 0 -5px 0 rgba(0,0,0,.18); min-height:170px; display:flex; flex-direction:column; justify-content:center; }
+  .nodo .ico { font-size:2.4rem; line-height:1; margin-bottom:6px; }
+  .nodo b { font-family:'Titan One','Nunito',sans-serif; font-weight:400; font-size:1.15rem; display:block; }
+  .nodo small { display:block; font-size:.85rem; margin-top:4px; opacity:.95; }
+  .flecha { font-size:1.8rem; color:var(--mor); font-weight:900; text-align:center; }
+  .flecha small { display:block; font-size:.7rem; color:var(--gris); font-weight:800; }
+  .hosting { margin-top:14px; border:3px dashed #c4b5fd; border-radius:16px; padding:12px 16px; display:flex; gap:12px; align-items:center; }
+  .hosting .ico { font-size:2rem; }
+  /* Tarjeta mini */
+  .mini { display:inline-grid; grid-template-columns:repeat(5,9px); gap:0; background:#fff; padding:5px; border-radius:6px; margin:0 auto 6px; }
+  .mini i { width:9px; height:9px; display:block; } .mini i.n { background:#000; }
+  .giro { display:flex; gap:10px; justify-content:center; margin-top:10px; flex-wrap:wrap; }
+  .giro div { background:#f5f3ff; border-radius:14px; padding:8px 12px; text-align:center; font-weight:800; font-size:.9rem; }
+  .giro .l { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:9px; color:#fff; font-family:'Titan One',sans-serif; margin-bottom:4px; }
+  /* Tres columnas: qué guarda cada sitio */
+  .tres { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  .caja { border-radius:16px; padding:16px; border:3px solid; }
+  .caja h3 { margin:0 0 8px; font-size:1.1rem; }
+  .caja ul { margin:0; padding-left:18px; } .caja li { margin:4px 0; }
+  .gh { border-color:#2d2a4a; background:#f6f6fb; } .fb { border-color:var(--C); background:#fff8e6; } .nav { border-color:var(--D); background:#ecfdf3; }
+  /* Pasos */
+  .pasos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .paso { display:flex; gap:12px; background:#f7f6fe; border-radius:16px; padding:14px; }
+  .paso .num { flex:none; width:44px; height:44px; border-radius:14px; display:grid; place-items:center; color:#fff; font-family:'Titan One',sans-serif; font-size:1.3rem; box-shadow:inset 0 -4px 0 rgba(0,0,0,.18); }
+  .paso > div { min-width:0; } .paso h3 { margin:0 0 4px; font-size:1.08rem; }
+  .paso p, .paso ol { margin:0; font-size:.93rem; } .paso ol { padding-left:18px; }
+  code { background:#ede9fe; color:#5b21b6; padding:1px 6px; border-radius:6px; font-size:.85em; word-break:break-all; }
+  pre { background:#1f1b3a; color:#e9e5ff; border-radius:12px; padding:10px 12px; font-size:.72rem; line-height:1.35; overflow-x:auto; margin:8px 0 0; }
+  .clase { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; text-align:center; }
+  .clase div { background:#f7f6fe; border-radius:16px; padding:14px 8px; font-size:.9rem; }
+  .clase .ico { font-size:2rem; display:block; margin-bottom:6px; }
+  .pie { text-align:center; color:var(--gris); font-size:.85rem; margin:18px 0 6px; }
+  @media (max-width:760px) {
+    .flujo { grid-template-columns:1fr; } .flecha { transform:rotate(90deg); }
+    .tres, .pasos, .clase { grid-template-columns:1fr; }
+  }
+  @media print {
+    body { background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .hoja { padding:0; } section, .cab { break-inside:avoid; box-shadow:none; }
+    @page { size:A4; margin:1cm; }
+  }
+</style>
+</head>
+<body>
+<div class="hoja">
+
+  <header class="cab">
+    <h1>CardScore</h1>
+    <p>Preguntas de respuesta múltiple en clase con tarjetas impresas: el alumnado levanta su tarjeta y el profesor recoge todas las respuestas con la cámara de su smartphone.</p>
+    <div class="chips"><span>📄 Tarjetas en papel</span><span>📱 Un solo smartphone</span><span>💸 Gratis</span><span>🔒 Nombres solo en tu ordenador</span></div>
+  </header>
+
+  <section>
+    <h2><span class="n">1</span>Cómo funciona</h2>
+    <div class="flujo">
+      <div class="nodo" style="background:var(--A)">
+        <span class="mini" aria-hidden="true">
+          <i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i>
+          <i class="n"></i><i></i><i></i><i class="n"></i><i class="n"></i>
+          <i class="n"></i><i></i><i class="n"></i><i></i><i class="n"></i>
+          <i class="n"></i><i class="n"></i><i></i><i></i><i class="n"></i>
+          <i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i>
+        </span>
+        <b>Tarjeta</b><small>Cada alumno tiene un marcador distinto. Gira la tarjeta para dejar arriba la letra de su respuesta.</small>
+      </div>
+      <div class="flecha">➜<small>cámara</small></div>
+      <div class="nodo" style="background:var(--B)">
+        <span class="ico">📱</span><b>Smartphone</b><small><code style="background:rgba(255,255,255,.25);color:#fff">scan.html</code><br>Lee todas las tarjetas a la vez y deduce la letra por el giro.</small>
+      </div>
+      <div class="flecha">⇄<small>votos</small></div>
+      <div class="nodo" style="background:var(--C)">
+        <span class="ico">🔥</span><b>Firebase</b><small>Realtime Database: sincroniza la sala en ~1 s entre el móvil y la pizarra.</small>
+      </div>
+      <div class="flecha">⇄<small>estado</small></div>
+      <div class="nodo" style="background:var(--D)">
+        <span class="ico">🖥️</span><b>Pizarra</b><small><code style="background:rgba(255,255,255,.25);color:#fff">index.html</code><br>Proyecta la pregunta, revela la respuesta y calcula notas.</small>
+      </div>
+    </div>
+    <div class="giro">
+      <div><span class="l" style="background:var(--A)">A</span><br>A arriba</div>
+      <div><span class="l" style="background:var(--B)">B</span><br>B arriba</div>
+      <div><span class="l" style="background:var(--C)">C</span><br>C arriba</div>
+      <div><span class="l" style="background:var(--D)">D</span><br>D arriba</div>
+    </div>
+    <div class="hosting"><span class="ico">🐙</span><div><b>GitHub Pages</b> aloja las dos páginas gratis con <b>https</b>, que es obligatorio para que el navegador del móvil deje usar la cámara. No hay servidor ni instalación: son dos archivos HTML.</div></div>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>Qué se guarda en cada sitio</h2>
+    <div class="tres">
+      <div class="caja gh"><h3>🐙 GitHub</h3><ul><li>El código de la app (<code>index.html</code>, <code>scan.html</code>).</li><li>Bancos de preguntas de ejemplo.</li><li><b>Ningún dato de alumnos.</b></li></ul></div>
+      <div class="caja fb"><h3>🔥 Firebase</h3><ul><li>La sala: preguntas <b>sin la respuesta correcta</b>.</li><li>Votos por número de tarjeta: «QR-07 → B».</li><li><b>Sin nombres ni notas.</b></li></ul></div>
+      <div class="caja nav"><h3>🖥️ Navegador de la pizarra</h3><ul><li>Nombres y grupos del alumnado.</li><li>Historial, porcentajes y notas de 0 a 10.</li><li>Exportación a CSV y PDF para las familias.</li></ul></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>Replicarlo en 4 pasos</h2>
+    <div class="pasos">
+      <div class="paso"><span class="num" style="background:#2d2a4a">1</span><div><h3>🐙 Copia el proyecto en GitHub</h3>
+        <ol><li>Abre <code>github.com/pablomoraga/cardscore</code> y pulsa <b>Fork</b>.</li><li><b>Settings → Pages</b> → «Deploy from a branch» → <b>main</b> / <b>(root)</b> → <b>Save</b>.</li><li>En 1–2 min: <code>https://TU-USUARIO.github.io/cardscore/</code></li></ol></div></div>
+      <div class="paso"><span class="num" style="background:var(--C)">2</span><div><h3>🔥 Crea la base de datos en Firebase</h3>
+        <ol><li><code>console.firebase.google.com</code> → <b>Crear proyecto</b> (sin Analytics).</li><li><b>Realtime Database</b> → ubicación <b>Bélgica (europe-west1)</b> → modo bloqueado.</li><li>Pestaña <b>Reglas</b>: pega estas y <b>Publicar</b>.</li></ol>
+        <pre>{ "rules": { ".read": false, ".write": false,
+  "salas": { "$sala": { ".read": true, ".write": true,
+    "resp": { "$p": { "$qr": { ".validate":
+      "newData.isString() &amp;&amp; newData.val().matches(/^[ABCD]$/)" }}}}}}}</pre></div></div>
+      <div class="paso"><span class="num" style="background:var(--mor)">3</span><div><h3>🔗 Conecta la pizarra</h3>
+        <ol><li>Copia la URL de la base de datos (pestaña <b>Datos</b>), sin la barra final.</li><li>En la pizarra: <b>Firebase y Sala</b> → pega la URL → <b>Conectar</b>.</li><li>Arriba aparece «Firebase activo».</li></ol></div></div>
+      <div class="paso"><span class="num" style="background:var(--D)">4</span><div><h3>🖨️ Prepara la clase</h3>
+        <ol><li><b>Alumnos</b>: nombres en las tarjetas 1–20 (máximo 58).</li><li><b>Preguntas</b>: importa un TXT/JSON, con imágenes o SVG si quieres.</li><li><b>Tarjetas</b>: imprime en <b>A5</b> al 100 %, en papel mate.</li></ol></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>En clase</h2>
+    <div class="clase">
+      <div><span class="ico">📲</span><b>Abrir vista smartphone</b><br>Escanea el QR de la pizarra y activa la cámara.</div>
+      <div><span class="ico">❓</span><b>Proyecta</b><br>la pregunta en la pizarra.</div>
+      <div><span class="ico">🙋</span><b>Levantan</b><br>la tarjeta con su letra arriba.</div>
+      <div><span class="ico">📷</span><b>Escanea</b><br>la clase: cada lectura hace «bip» y se ve quién falta.</div>
+      <div><span class="ico">✅</span><b>Revela (R)</b><br>y pasa a la siguiente. Al final: notas e informes.</div>
+    </div>
+  </section>
+
+  <p class="pie">© 2026 Pablo Moraga · CardScore · Uso educativo libre y sin ánimo de lucro (licencia CC BY-NC 4.0) · Guía completa en el README del repositorio.</p>
+</div>
+</body>
+</html>
