@@ -38,7 +38,7 @@
     .tab { display:none; } .tab.active { display:block; animation:entrar .25s ease-out; }
     @keyframes entrar { from { opacity:0; transform:translateY(6px); } }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; }
-    .card { background:var(--surface); border-radius:var(--radius); padding:20px; margin-bottom:18px; box-shadow:var(--sombra); }
+    .card { background:var(--surface); border-radius:var(--radius); padding:20px; margin-bottom:18px; box-shadow:var(--sombra); overflow-x:auto; }
     h2, h3 { margin-top:0; font-family:var(--titulo); font-weight:400; color:var(--accent); letter-spacing:.3px; }
     input, textarea, select { width:100%; padding:11px 14px; border-radius:12px; border:2px solid var(--surface-2); background:#f7f7fd; color:var(--text);
       font:inherit; margin-bottom:10px; transition:border-color .15s; }
@@ -74,6 +74,10 @@
     .chip.ok { background:#dcfce7; color:#15803d; }
     .chip.mal { background:#fee2e2; color:#b91c1c; }
     .chip.pendiente { background:transparent; border:2px dashed #c4c2dd; color:var(--muted); }
+    .nota { display:inline-block; min-width:44px; text-align:center; padding:3px 10px; border-radius:10px; font-weight:900; background:var(--surface-2); }
+    .nota.apr { background:#dcfce7; color:#15803d; } .nota.sus { background:#fee2e2; color:#b91c1c; }
+    footer { text-align:center; color:var(--muted); font-size:.85rem; padding:10px 20px 28px; }
+    footer a { color:var(--accent); }
     .msg-ok { color:#15803d; } .msg-err { color:#b91c1c; white-space:pre-line; }
     #avisosImagenes { color:#92400e !important; }
     dialog.dlg { border:none; border-radius:22px; padding:24px; background:#fff; color:var(--text); max-width:420px; text-align:center; box-shadow:0 10px 0 rgba(0,0,0,.12); }
@@ -95,7 +99,20 @@
       body { background:#fff; color:#000; } main { max-width:100%; padding:0; }
       .tab { display:none !important; } #tab-qr { display:block !important; }
       .qr-grid { grid-template-columns:repeat(2, 9cm); gap:.4cm; justify-content:center; }
+      body.imprimir-informes main, body.imprimir-informes footer { display:none !important; }
+      body.imprimir-informes #informes { display:block; }
+      .informe { break-after:page; box-shadow:none; border:none; padding:0; }
+      .informe:last-child { break-after:auto; }
     }
+    #informes { display:none; }
+    .informe { font-size:12pt; color:#222; }
+    .informe h1 { font-family:var(--titulo); font-weight:400; color:var(--accent); font-size:20pt; margin:0 0 2px; }
+    .informe .sub { color:#666; margin:0 0 14px; }
+    .informe .resumen { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:16px; }
+    .informe .resumen div { border:2px solid #e6e8f5; border-radius:12px; padding:8px; text-align:center; }
+    .informe .resumen b { display:block; font-size:18pt; color:var(--accent); }
+    .informe table { font-size:10pt; margin-bottom:14px; } .informe th, .informe td { padding:5px 6px; border-bottom:1px solid #ddd; }
+    .informe .pie { color:#888; font-size:8.5pt; margin-top:10px; }
   </style>
 </head>
 <body>
@@ -193,7 +210,7 @@
         </div>
         <div class="card">
           <h3>Generar o importar listado</h3>
-          <div class="fila"><input type="number" id="numTarjetasBase" value="25" min="1" max="120" style="width:100px; margin:0;" /><button class="primary" id="btnGenerarBaseAlumnos">Generar QR-01..N</button></div>
+          <div class="fila"><input type="number" id="numTarjetasBase" value="20" min="1" max="120" style="width:100px; margin:0;" /><button class="primary" id="btnGenerarBaseAlumnos">Generar QR-01..N</button></div>
           <textarea id="textoAlumnosImport" style="margin-top:10px;" placeholder="QR-01;Ana López;5A&#10;QR-02;Carlos Ruiz;5A"></textarea>
           <div class="fila"><button id="btnImportarAlumnos">Cargar listado (sustituye)</button><button id="btnExportarAlumnos">Exportar listado</button></div>
         </div>
@@ -206,7 +223,13 @@
       <div class="card no-print">
         <h3>Tarjetas QR imprimibles</h3>
         <p style="color:var(--muted);">El alumno sujeta la tarjeta mirando al profesor con <b>la letra de su respuesta arriba</b>; el iPhone deduce la letra por la orientación. Imprime al 100 % en cartulina mate y recorta por la línea discontinua sin quitar el margen blanco.</p>
-        <button class="ok" onclick="window.print()">Imprimir tarjetas</button>
+        <div class="fila">
+          <button class="ok" onclick="window.print()">Imprimir tarjetas</button>
+          <span style="margin-left:auto; color:var(--muted);">Añadir</span>
+          <input type="number" id="numTarjetasExtra" value="5" min="1" max="100" style="width:80px; margin:0;" />
+          <button class="primary" id="btnAnadirTarjetas">tarjetas nuevas</button>
+        </div>
+        <p id="infoTarjetas" style="color:var(--muted); font-size:.85rem; margin-bottom:0;"></p>
       </div>
       <div class="qr-grid" id="contenedorQr"></div>
     </section>
@@ -224,11 +247,20 @@
           </div>
         </div>
         <h3>Acumulado por tarjeta (todas las sesiones)</h3>
-        <table><thead><tr><th>QR</th><th>Alumno</th><th>Grupo</th><th>Sesiones</th><th>Respondidas</th><th>Aciertos</th><th>Fallos</th><th>% acierto</th></tr></thead><tbody id="tablaEstadisticas"></tbody></table>
+        <table><thead><tr><th>QR</th><th>Alumno</th><th>Grupo</th><th>Sesiones</th><th>Respondidas</th><th>Aciertos</th><th>Fallos</th><th>% acierto</th><th>Nota (0–10)</th></tr></thead><tbody id="tablaEstadisticas"></tbody></table>
+      </div>
+      <div class="card no-print">
+        <h3>Informes para familias</h3>
+        <div class="fila">
+          <select id="selAlumnoInforme" style="width:auto; min-width:240px; margin:0;"></select>
+          <button class="primary" id="btnInformePdf">PDF / Imprimir</button>
+          <button class="ok" id="btnInformeCsv">CSV</button>
+        </div>
+        <p style="color:var(--muted); font-size:.85rem; margin-bottom:0;">Cada alumno sale en una página con su resumen (respondidas, aciertos, % y nota) y el detalle de cada pregunta. Para el PDF, elige «Guardar como PDF» en la ventana de impresión. Con «Todos» sale una página por alumno.</p>
       </div>
       <div class="card">
         <h3>Sesiones</h3>
-        <table><thead><tr><th>Fecha</th><th>Sesión</th><th>Respuestas</th><th>% acierto</th><th></th></tr></thead><tbody id="tablaSesiones"></tbody></table>
+        <table><thead><tr><th>Fecha</th><th>Sesión</th><th>Respuestas</th><th>% acierto</th><th>Nota media</th><th></th></tr></thead><tbody id="tablaSesiones"></tbody></table>
       </div>
     </section>
 
@@ -251,6 +283,11 @@
       </div>
     </section>
   </main>
+  <div id="informes"></div>
+  <footer>
+    © 2026 Pablo Moraga · CardScore. Uso educativo libre y sin ánimo de lucro: puedes usarlo, copiarlo y adaptarlo citando al autor, pero no venderlo ni usarlo con fines comerciales
+    (<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.es" target="_blank" rel="noopener">licencia CC BY-NC 4.0</a>).
+  </footer>
 
   <script>
     const STORAGE_KEY = 'cardscore_estado_v1';
@@ -258,13 +295,14 @@
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const $ = id => document.getElementById(id);
     const normQR = v => { const m = /(\d{1,3})\s*$/.exec(String(v || '').trim()); return m ? 'QR-' + String(+m[1]).padStart(2, '0') : null; };
+    const nota = (ok, n) => n ? (ok / n * 10).toLocaleString('es-ES', { maximumFractionDigits: 1 }) : '–';
     const codigoAleatorio = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), x => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x % 31]).join('');
 
     const estadoInicial = {
       sala: codigoAleatorio(), tituloSesion: 'Sesión de evaluación', firebaseUrl: '',
       indicePregunta: 0, revelarCorrecta: false, grafico: false,
       preguntas: [{ pregunta: '¿Qué planeta está más cerca del Sol?', opciones: { A: 'Venus', B: 'Mercurio', C: 'Marte', D: 'Júpiter' }, correcta: 'B', imagen: '' }],
-      alumnos: [1, 2, 3, 4].map(i => ({ qr: normQR(i), nombre: `Alumno ${String(i).padStart(2, '0')}`, grupo: 'Grupo A' })),
+      alumnos: Array.from({ length: 20 }, (_, k) => k + 1).map(i => ({ qr: normQR(i), nombre: `Alumno ${String(i).padStart(2, '0')}`, grupo: 'Grupo A' })),
       resp: {},        // { "0": { "QR-01": "A" } }  partida en curso
       historial: [],   // sesiones guardadas
     };
@@ -449,9 +487,18 @@
     });
     $('btnGenerarBaseAlumnos').addEventListener('click', () => {
       if (state.alumnos.length && !confirm('¿Sustituir el listado actual por alumnos genéricos?')) return;
-      const n = Math.max(1, Math.min(120, +$('numTarjetasBase').value || 25));
+      const n = Math.max(1, Math.min(120, +$('numTarjetasBase').value || 20));
       state.alumnos = Array.from({ length: n }, (_, i) => ({ qr: normQR(i + 1), nombre: `Alumno ${String(i + 1).padStart(2, '0')}`, grupo: 'Clase' }));
       guardarEstado(); renderTodo();
+    });
+    $('btnAnadirTarjetas').addEventListener('click', () => {
+      // Continúa la numeración (QR-21, QR-22…) sin tocar las tarjetas ni los alumnos que ya existen
+      const n = Math.max(1, Math.min(100, +$('numTarjetasExtra').value || 5));
+      let max = Math.max(0, ...state.alumnos.map(a => +a.qr.replace(/\D/g, '') || 0));
+      if (max + n > 999) return alert('Máximo 999 tarjetas.');
+      for (let k = 0; k < n; k++) { max++; state.alumnos.push({ qr: normQR(max), nombre: `Alumno ${String(max).padStart(2, '0')}`, grupo: 'Clase' }); }
+      guardarEstado(); renderTodo(); renderTarjetasQr();
+      $('contenedorQr').lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
     $('btnImportarAlumnos').addEventListener('click', () => {
       const lista = [], errores = [];
@@ -510,7 +557,7 @@
     function fotoSesion() {
       return {
         id: Date.now(), fecha: new Date().toISOString(), titulo: state.tituloSesion,
-        preguntas: state.preguntas.map(p => ({ pregunta: p.pregunta, correcta: p.correcta })),
+        preguntas: state.preguntas.map(p => ({ pregunta: p.pregunta, opciones: p.opciones, correcta: p.correcta })),
         alumnos: Object.fromEntries(state.alumnos.map(a => [a.qr, { nombre: a.nombre, grupo: a.grupo }])), // quién tenía cada tarjeta ese día
         resp: structuredClone(state.resp),
       };
@@ -529,7 +576,7 @@
       return filas;
     }
     function renderEstadisticas() {
-      $('tituloSesionInput').value = state.tituloSesion || '';
+      $('tituloSesionInput').value = state.tituloSesion || ''; rellenarSelectInforme();
       const filas = filasDetalle(), porQR = new Map();
       filas.forEach(f => {
         if (!porQR.has(f.qr)) porQR.set(f.qr, { sesiones: new Set(), n: 0, ok: 0, al: f.al });
@@ -538,24 +585,68 @@
       state.alumnos.forEach(a => { if (!porQR.has(a.qr)) porQR.set(a.qr, { sesiones: new Set(), n: 0, ok: 0, al: a }); });
       $('tablaEstadisticas').innerHTML = [...porQR].sort(([a], [b]) => a.localeCompare(b)).map(([qr, x]) => {
         const actual = state.alumnos.find(a => a.qr === qr) || x.al;
-        return `<tr><td><strong>${qr}</strong></td><td>${esc(actual.nombre)}</td><td>${esc(actual.grupo)}</td><td>${x.sesiones.size}</td><td>${x.n}</td><td>${x.ok}</td><td>${x.n - x.ok}</td><td><b>${x.n ? Math.round(x.ok / x.n * 100) : 0}%</b></td></tr>`;
-      }).join('') || '<tr><td colspan="8">Sin datos.</td></tr>';
+        return `<tr><td><strong>${qr}</strong></td><td>${esc(actual.nombre)}</td><td>${esc(actual.grupo)}</td><td>${x.sesiones.size}</td><td>${x.n}</td><td>${x.ok}</td><td>${x.n - x.ok}</td><td><b>${x.n ? Math.round(x.ok / x.n * 100) : 0}%</b></td><td><span class="nota ${x.n ? (x.ok / x.n >= .5 ? 'apr' : 'sus') : ''}">${nota(x.ok, x.n)}</span></td></tr>`;
+      }).join('') || '<tr><td colspan="9">Sin datos.</td></tr>';
       $('tablaSesiones').innerHTML = todasLasSesiones().reverse().map(s => {
         const f = filas.filter(x => x.s.id === s.id), ok = f.filter(x => x.ok).length;
         const borrar = state.historial.some(h => h.id === s.id) ? `<button class="danger" data-borrar-s="${s.id}">Borrar</button>` : '';
-        return `<tr><td>${new Date(s.fecha).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(s.titulo)}</td><td>${f.length}</td><td>${f.length ? Math.round(ok / f.length * 100) : 0}%</td><td>${borrar}</td></tr>`;
-      }).join('') || '<tr><td colspan="5">Aún no hay sesiones.</td></tr>';
+        return `<tr><td>${new Date(s.fecha).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(s.titulo)}</td><td>${f.length}</td><td>${f.length ? Math.round(ok / f.length * 100) : 0}%</td><td>${nota(ok, f.length)}</td><td>${borrar}</td></tr>`;
+      }).join('') || '<tr><td colspan="6">Aún no hay sesiones.</td></tr>';
       document.querySelectorAll('[data-borrar-s]').forEach(b => b.addEventListener('click', () => {
         if (!confirm('¿Borrar esta sesión del historial? No se puede deshacer.')) return;
         state.historial = state.historial.filter(h => h.id !== +b.dataset.borrarS); guardarLocal(); renderEstadisticas();
       }));
     }
+    /* ---------- Informes para familias ---------- */
+    function filasDeAlumno(a) {
+      // Por tarjeta y nombre: si una tarjeta se reasignó, cada alumno solo ve sus propias respuestas
+      return filasDetalle().filter(f => f.qr === a.qr && (!f.al.nombre || f.al.nombre === a.nombre));
+    }
+    function rellenarSelectInforme() {
+      const sel = $('selAlumnoInforme'), previo = sel.value;
+      sel.innerHTML = '<option value="*">Todos los alumnos</option>' + state.alumnos.map(a => `<option value="${a.qr}">${a.qr} · ${esc(a.nombre)}</option>`).join('');
+      if ([...sel.options].some(o => o.value === previo)) sel.value = previo;
+    }
+    const alumnosInforme = () => $('selAlumnoInforme').value === '*' ? state.alumnos : state.alumnos.filter(a => a.qr === $('selAlumnoInforme').value);
+    const fechaCorta = iso => new Date(iso).toLocaleDateString('es-ES');
+    function htmlInforme(a) {
+      const f = filasDeAlumno(a), ok = f.filter(x => x.ok).length, sesiones = [...new Map(f.map(x => [x.s.id, x.s])).values()];
+      const porSesion = sesiones.map(s => { const fs = f.filter(x => x.s.id === s.id), o = fs.filter(x => x.ok).length;
+        return `<tr><td>${fechaCorta(s.fecha)}</td><td>${esc(s.titulo)}</td><td>${fs.length}</td><td>${o}</td><td>${Math.round(o / fs.length * 100)}%</td><td><b>${nota(o, fs.length)}</b></td></tr>`; }).join('');
+      const detalle = f.map(x => `<tr><td>${fechaCorta(x.s.fecha)}</td><td>${esc(x.p.pregunta)}</td><td>${x.r}) ${esc(x.p.opciones?.[x.r] || '')}</td><td>${x.p.correcta}) ${esc(x.p.opciones?.[x.p.correcta] || '')}</td><td>${x.ok ? '✔' : '✘'}</td></tr>`).join('');
+      return `<section class="informe card">
+        <h1>Informe de respuestas</h1>
+        <p class="sub"><b>${esc(a.nombre)}</b> · ${esc(a.grupo)} · Tarjeta ${a.qr} · Emitido el ${new Date().toLocaleDateString('es-ES')}</p>
+        <div class="resumen"><div><b>${sesiones.length}</b>sesiones</div><div><b>${f.length}</b>respondidas</div><div><b>${ok}</b>aciertos</div><div><b>${f.length ? Math.round(ok / f.length * 100) : 0}%</b>acierto</div><div><b>${nota(ok, f.length)}</b>nota (0–10)</div></div>
+        ${f.length ? `<h3>Por sesión</h3><table><thead><tr><th>Fecha</th><th>Sesión</th><th>Respondidas</th><th>Aciertos</th><th>%</th><th>Nota</th></tr></thead><tbody>${porSesion}</tbody></table>
+        <h3>Detalle de respuestas</h3><table><thead><tr><th>Fecha</th><th>Pregunta</th><th>Su respuesta</th><th>Correcta</th><th></th></tr></thead><tbody>${detalle}</tbody></table>` : '<p>Todavía no hay respuestas registradas.</p>'}
+        <p class="pie">La nota es orientativa: 10 = 100 % de aciertos en las preguntas respondidas con CardScore. © 2026 Pablo Moraga · CC BY-NC 4.0</p>
+      </section>`;
+    }
+    $('btnInformePdf').addEventListener('click', () => {
+      const lista = alumnosInforme(); if (!lista.length) return alert('No hay alumnos.');
+      $('informes').innerHTML = lista.map(htmlInforme).join('');
+      document.body.classList.add('imprimir-informes');
+      const titulo = document.title; document.title = lista.length === 1 ? `Informe ${lista[0].nombre}` : 'Informes CardScore';
+      window.addEventListener('afterprint', () => { document.body.classList.remove('imprimir-informes'); document.title = titulo; $('informes').innerHTML = ''; }, { once: true });
+      window.print();
+    });
+    $('btnInformeCsv').addEventListener('click', () => {
+      const lista = alumnosInforme(); if (!lista.length) return alert('No hay alumnos.');
+      const filas = [['Alumno', 'Grupo', 'Tarjeta', 'Fecha', 'Sesion', 'Pregunta', 'Su respuesta', 'Respuesta correcta', 'Acierto']];
+      const resumen = [['Alumno', 'Grupo', 'Tarjeta', 'Sesiones', 'Respondidas', 'Aciertos', 'Porcentaje', 'Nota (0-10)']];
+      lista.forEach(a => { const f = filasDeAlumno(a), ok = f.filter(x => x.ok).length;
+        resumen.push([a.nombre, a.grupo, a.qr, new Set(f.map(x => x.s.id)).size, f.length, ok, (f.length ? Math.round(ok / f.length * 100) : 0) + '%', nota(ok, f.length)]);
+        f.forEach(x => filas.push([a.nombre, a.grupo, a.qr, fechaCorta(x.s.fecha), x.s.titulo, x.p.pregunta, `${x.r}) ${x.p.opciones?.[x.r] || ''}`, `${x.p.correcta}) ${x.p.opciones?.[x.p.correcta] || ''}`, x.ok ? 'Sí' : 'No'])); });
+      const nombre = lista.length === 1 ? lista[0].nombre.replace(/[^\p{L}\p{N}]+/gu, '_') : 'todos';
+      descargarArchivo(`informe_${nombre}_${hoy()}.csv`, csv([...resumen, [], ...filas]), 'text/csv;charset=utf-8');
+    });
     $('tituloSesionInput').addEventListener('change', e => { state.tituloSesion = e.target.value.trim() || 'Sesión'; guardarLocal(); });
     const csv = filas => '﻿' + filas.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const hoy = () => new Date().toISOString().slice(0, 10);
     $('btnExportarCsv').addEventListener('click', () => {
       const t = [...$('tablaEstadisticas').rows].map(r => [...r.cells].map(c => c.textContent));
-      descargarArchivo(`cardscore_resumen_${hoy()}.csv`, csv([['QR', 'Alumno', 'Grupo', 'Sesiones', 'Respondidas', 'Aciertos', 'Fallos', 'Porcentaje'], ...t]), 'text/csv;charset=utf-8');
+      descargarArchivo(`cardscore_resumen_${hoy()}.csv`, csv([['QR', 'Alumno', 'Grupo', 'Sesiones', 'Respondidas', 'Aciertos', 'Fallos', 'Porcentaje', 'Nota (0-10)'], ...t]), 'text/csv;charset=utf-8');
     });
     $('btnExportarCsvDetalle').addEventListener('click', () => descargarArchivo(`cardscore_detalle_${hoy()}.csv`, csv([
       ['Fecha', 'Sesion', 'QR', 'Alumno', 'Grupo', 'N pregunta', 'Pregunta', 'Respuesta', 'Correcta', 'Acierto'],
@@ -596,6 +687,7 @@
       return `<svg viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
     }
     function renderTarjetasQr() {
+      $('infoTarjetas').textContent = `${state.alumnos.length} tarjetas. Las nuevas continúan la numeración; luego pon el nombre del alumno en «Alumnos».`;
       $('contenedorQr').innerHTML = state.alumnos.map(a => `<div class="qr-card">
         <span class="l a">A</span><span class="l b">B</span><span class="l c">C</span><span class="l d">D</span>
         ${svgQR(a.qr, true)}<span class="num">${+a.qr.replace(/\D/g, '') || a.qr}</span><span class="nom">${esc(a.nombre)}</span></div>`).join('');
