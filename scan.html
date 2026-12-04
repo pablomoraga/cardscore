@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>CardScore Mando — iPhone</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root { --text:#2d2a4a; --accent:#7c3aed; --ok:#22c55e; --err:#ef4444; --A:#ef4444; --B:#3b82f6; --C:#f59e0b; --D:#22c55e; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { margin:0; font-family:'Nunito',system-ui,-apple-system,sans-serif; font-weight:700; color:var(--text); min-height:100vh;
+      background:linear-gradient(160deg, #6d28d9, #9333ea 50%, #3b82f6) fixed;
+      padding:12px; padding-top:calc(12px + env(safe-area-inset-top)); padding-bottom:calc(12px + env(safe-area-inset-bottom)); user-select:none; -webkit-user-select:none; }
+    .box { background:#fff; border-radius:20px; padding:14px; margin-bottom:12px; box-shadow:0 5px 0 rgba(0,0,0,.15); }
+    input, select, button { width:100%; padding:13px; border-radius:14px; border:none; font:inherit; font-size:1rem; font-weight:800; }
+    input, select { background:#f1f0fb; color:var(--text); margin-bottom:10px; border:2px solid #e6e8f5; }
+    input:focus, select:focus { outline:none; border-color:#a855f7; }
+    button { background:var(--accent); color:#fff; cursor:pointer; touch-action:manipulation; box-shadow:inset 0 -5px 0 rgba(0,0,0,.2); transition:transform .08s; }
+    button:active { transform:translateY(3px); box-shadow:inset 0 -2px 0 rgba(0,0,0,.2); }
+    button.gris { background:#ece9fb; color:var(--accent); }
+    button.pulsado { background:var(--accent); color:#fff; }
+    #btnRevelar { background:var(--C); }
+    .estado { display:flex; justify-content:space-between; align-items:center; font-family:'Titan One','Nunito',sans-serif; font-weight:400; font-size:1.2rem; color:var(--accent); }
+    #txtRespondidas { background:#ece9fb; padding:3px 12px; border-radius:999px; font-size:1rem; }
+    .camara { position:relative; background:#000; border-radius:16px; overflow:hidden; aspect-ratio:3/4; max-height:48vh; width:100%; display:none; margin-top:10px; }
+    .camara video, .camara canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+    .camara.flash { box-shadow:inset 0 0 0 10px var(--ok); }
+    .camara.cerrada::after { content:'Respuesta revelada: votación cerrada'; position:absolute; top:8px; left:50%; transform:translateX(-50%); background:var(--err); color:#fff; padding:5px 12px; border-radius:999px; font-weight:900; font-size:.85rem; white-space:nowrap; }
+    .dos { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .tres { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:8px; }
+    .grid-4 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
+    .btn-letra { padding:22px 10px; font-family:'Titan One','Nunito',sans-serif; font-weight:400; font-size:2.2rem; color:#fff; border-radius:18px; box-shadow:inset 0 -7px 0 rgba(0,0,0,.2); text-shadow:0 2px 0 rgba(0,0,0,.2); }
+    .btn-letra[data-resp=A] { background:var(--A); } .btn-letra[data-resp=B] { background:var(--B); }
+    .btn-letra[data-resp=C] { background:var(--C); } .btn-letra[data-resp=D] { background:var(--D); }
+    .btn-letra:disabled { opacity:.25; }
+    .estado-voto { text-align:center; font-size:1.05rem; font-weight:800; color:#15803d; min-height:1.5em; margin-top:8px; }
+    .ultimas { display:flex; gap:6px; overflow-x:auto; min-height:36px; margin-top:10px; }
+    .ultimas span { flex:0 0 auto; padding:5px 11px; border-radius:12px; background:#dcfce7; color:#15803d; font-weight:900; }
+    details summary { font-weight:900; cursor:pointer; color:var(--accent); }
+    label { color:#7a7899; }
+  </style>
+</head>
+<body>
+  <details class="box" id="cajaSala">
+    <summary>Sala <span id="salaTxt"></span> · <span id="modoTxt"></span></summary>
+    <div style="margin-top:10px">
+      <input type="text" id="salaScan" placeholder="Código de sala" autocapitalize="characters" />
+      <input type="text" id="fbScan" placeholder="https://TU-PROYECTO-default-rtdb.europe-west1.firebasedatabase.app" />
+      <button id="btnCargarSala">Conectar</button>
+    </div>
+  </details>
+
+  <div class="box">
+    <div class="estado"><span id="txtPregunta">Pregunta –</span><span id="txtRespondidas">0/0</span></div>
+    <div class="estado-voto" id="msgVoto"></div>
+  </div>
+
+  <div class="box">
+    <button id="btnCamara">📷 Activar cámara</button>
+    <div class="camara" id="camara"><video id="video" playsinline muted></video><canvas id="dibujo"></canvas></div>
+    <div class="dos" style="margin-top:10px">
+      <button id="modoAuto" class="pulsado">⚡ Automático</button>
+      <button id="modoManual" class="gris">✋ Elegir y pulsar</button>
+    </div>
+    <div class="ultimas" id="ultimas"></div>
+  </div>
+
+  <div class="box">
+    <label style="font-size:.85rem">Tarjeta (se rellena al escanear en modo «Elegir y pulsar», o elígela a mano)</label>
+    <select id="selectQr"></select>
+    <div class="grid-4">
+      <button class="btn-letra" data-resp="A">A</button><button class="btn-letra" data-resp="B">B</button>
+      <button class="btn-letra" data-resp="C">C</button><button class="btn-letra" data-resp="D">D</button>
+    </div>
+  </div>
+
+  <div class="box tres">
+    <button class="gris" id="btnAnt">◀</button>
+    <button id="btnRevelar">Revelar</button>
+    <button class="gris" id="btnSig">▶</button>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'cardscore_estado_v1';
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const conf = JSON.parse(localStorage.getItem('cardscore_mando') || '{}');
+    $('salaScan').value = params.get('sala') || conf.sala || '';
+    $('fbScan').value = params.get('fb') || conf.fb || '';
+
+    let sala = null;            // { indicePregunta, revelarCorrecta, preguntas, qrs, resp: { p0: { QR-01: 'A' } } }
+    let modo = conf.modo || 'auto';
+
+    const fbBase = () => {
+      const base = $('fbScan').value.trim().replace(/\/+$/, ''), s = $('salaScan').value.trim().toUpperCase();
+      return base && s ? `${base}/salas/${encodeURIComponent(s)}` : '';
+    };
+    async function fb(ruta = '', method = 'GET', body) {
+      const r = await fetch(`${fbBase()}${ruta}.json`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      if (!r.ok) throw new Error('Firebase ' + r.status);
+      return r.json();
+    }
+    // Modo local (sin Firebase): solo sirve con la pizarra abierta en otra pestaña de ESTE navegador
+    const leerLocal = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch { return null; } };
+    function salaDesdeLocal(st) {
+      if (!st) return null;
+      return { indicePregunta: st.indicePregunta, revelarCorrecta: st.revelarCorrecta, preguntas: st.preguntas, qrs: st.alumnos.map(a => a.qr),
+        resp: Object.fromEntries(Object.entries(st.resp || st.respuestasPorPregunta || {}).map(([k, v]) => ['p' + k, v])) };
+    }
+
+    async function sincronizar() {
+      try {
+        const nueva = fbBase() ? await fb() : salaDesdeLocal(leerLocal());
+        if (!nueva) { $('msgVoto').textContent = fbBase() ? 'Esa sala no existe todavía: ábrela en la pizarra.' : 'Sin Firebase: abre la pizarra en este mismo navegador.'; return; }
+        sala = nueva; pintar();
+      } catch { $('msgVoto').textContent = '⚠️ Sin conexión con Firebase. Revisa la URL.'; }
+    }
+    const pregunta = () => sala?.preguntas?.[sala.indicePregunta];
+    const respActuales = () => sala?.resp?.['p' + sala.indicePregunta] || {};
+
+    function pintar() {
+      $('salaTxt').textContent = $('salaScan').value.toUpperCase() || '—';
+      $('modoTxt').textContent = fbBase() ? 'Firebase' : 'local';
+      const total = sala?.preguntas?.length || 0, r = respActuales(), qrs = sala?.qrs || [];
+      $('txtPregunta').textContent = total ? `Pregunta ${sala.indicePregunta + 1}/${total}` : 'Sin preguntas';
+      $('txtRespondidas').textContent = `${qrs.filter(q => r[q]).length}/${qrs.length} ✓`;
+      $('btnRevelar').textContent = sala?.revelarCorrecta ? 'Ocultar' : 'Revelar';
+      $('camara').classList.toggle('cerrada', !!sala?.revelarCorrecta);
+      const ops = pregunta()?.opciones || {};
+      document.querySelectorAll('.btn-letra').forEach(b => { b.disabled = !(b.dataset.resp in ops); });
+      // Selector: falta = sin marca; ya votó = ✓ letra
+      const sel = $('selectQr'), actual = sel.value;
+      const lista = qrs.length ? qrs : Array.from({ length: 30 }, (_, i) => 'QR-' + String(i + 1).padStart(2, '0'));
+      const html = lista.map(q => `<option value="${q}">${q}${r[q] ? ' ✓ ' + r[q] : ''}</option>`).join('');
+      if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; if (actual) sel.value = actual; }
+    }
+
+    /* ---------- Votar: cada voto va a su propia ruta, no se pisan ---------- */
+    async function votar(qr, letra) {
+      if (!sala) return false;
+      if (sala.revelarCorrecta) { aviso('Respuesta revelada: votación cerrada', true); return false; }
+      try {
+        if (fbBase()) {
+          const idx = await fb('/indicePregunta');   // índice recién leído: el voto nunca cae en la pregunta anterior
+          await fb(`/resp/p${idx || 0}/${qr}`, 'PUT', letra);
+          sala.indicePregunta = idx || 0;
+        } else {
+          const st = leerLocal(); if (!st) return false;
+          st.resp = st.resp || {}; st.resp[st.indicePregunta] = { ...(st.resp[st.indicePregunta] || {}), [qr]: letra };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+        }
+      } catch (e) { aviso('⚠️ No se pudo guardar: ' + e.message, true); return false; }
+      const antes = respActuales()[qr];
+      sala.resp = sala.resp || {}; sala.resp['p' + sala.indicePregunta] = { ...respActuales(), [qr]: letra };
+      aviso(`${qr} → ${letra}${antes && antes !== letra ? ' (cambiada)' : ''}`);
+      $('ultimas').insertAdjacentHTML('afterbegin', `<span>${qr.slice(3)} ${letra}</span>`);
+      while ($('ultimas').children.length > 15) $('ultimas').lastElementChild.remove();
+      pintar();
+      return true;
+    }
+
+    /* ---------- Aviso: pitido + destello (iOS no permite vibrar desde la web) ---------- */
+    let audio = null;
+    document.addEventListener('pointerdown', () => { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); });
+    function aviso(texto, error = false) {
+      $('msgVoto').textContent = texto; $('msgVoto').style.color = error ? '#b91c1c' : '#15803d';
+      if (audio) {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = error ? 220 : 880; g.gain.setValueAtTime(.25, audio.currentTime);
+        g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .09);
+        o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .09);
+      }
+      navigator.vibrate?.(45);
+      if (!error) { const c = $('camara'); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 220); }
+    }
+
+    /* ---------- Escáner ----------
+       La tarjeta lleva «QR-07». Letra = lado de la tarjeta que apunta hacia arriba (A arriba, B derecha,
+       C abajo, D izquierda). jsQR solo lee UN código por imagen, así que con varias tarjetas analizamos
+       recuadros solapados del tamaño de ~2,6 tarjetas y tapamos cada código ya leído. */
+    function letraPorOrientacion(L) {
+      const up = { x: L.topLeftCorner.x - L.bottomLeftCorner.x, y: L.topLeftCorner.y - L.bottomLeftCorner.y };
+      const der = { x: L.topRightCorner.x - L.topLeftCorner.x, y: L.topRightCorner.y - L.topLeftCorner.y };
+      let mejor = 'A', v = Infinity;
+      [['A', up], ['B', der], ['C', { x: -up.x, y: -up.y }], ['D', { x: -der.x, y: -der.y }]].forEach(([l, d]) => {
+        const y = d.y / (Math.hypot(d.x, d.y) || 1); if (y < v) { v = y; mejor = l; }
+      });
+      return { letra: mejor, seguro: v < -0.8 };   // a ~45° la lectura es dudosa
+    }
+    const esquinas = ['topLeftCorner', 'topRightCorner', 'bottomLeftCorner', 'bottomRightCorner'];
+    function tapar(img, w, h, L) {
+      const xs = esquinas.map(k => L[k].x), ys = esquinas.map(k => L[k].y), m = (Math.max(...xs) - Math.min(...xs)) * .12;
+      const x0 = Math.max(0, Math.floor(Math.min(...xs) - m)), x1 = Math.min(w, Math.ceil(Math.max(...xs) + m));
+      const y0 = Math.max(0, Math.floor(Math.min(...ys) - m)), y1 = Math.min(h, Math.ceil(Math.max(...ys) + m));
+      for (let y = y0; y < y1; y++) img.data.fill(255, (y * w + x0) * 4, (y * w + x1) * 4);
+    }
+    function mosaicos(w, h, lado) {
+      lado = Math.min(Math.round(lado), w, h); const paso = Math.max(20, Math.round(lado / 2)), xs = [], ys = [];
+      for (let x = 0; x + lado < w; x += paso) xs.push(x); xs.push(w - lado);
+      for (let y = 0; y + lado < h; y += paso) ys.push(y); ys.push(h - lado);
+      return [...new Set(ys)].flatMap(y => [...new Set(xs)].map(x => ({ x, y, lado })));
+    }
+    const video = $('video'), dibujo = $('dibujo'), lienzo = document.createElement('canvas'), ctx = lienzo.getContext('2d', { willReadFrequently: true });
+    let ladoCarta = null, ultimaLectura = 0, ronda = 0, cursor = 0, tiles = null, tilesClave = null;
+    const recientes = new Map(), estable = new Map(), enfriar = new Map();
+
+    function analizar() {
+      const k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+      const w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
+      if (!w || !h) return [];
+      if (lienzo.width !== w) { lienzo.width = w; lienzo.height = h; tiles = null; }
+      ctx.drawImage(video, 0, 0, w, h);
+      const img = ctx.getImageData(0, 0, w, h), lecturas = [], vistos = new Set();
+      const anotar = (c, dx, dy) => {
+        const L = Object.fromEntries(esquinas.map(e => [e, { x: c.location[e].x + dx, y: c.location[e].y + dy }]));
+        tapar(img, w, h, L);
+        const m = /^QR-(\d{1,3})$/i.exec(c.data.trim());
+        const qr = m && 'QR-' + String(+m[1]).padStart(2, '0');
+        if (qr && !vistos.has(qr)) { vistos.add(qr); lecturas.push({ qr, L, ...letraPorOrientacion(L) }); }
+      };
+      const corto = Math.min(w, h);
+      if (!ladoCarta || ladoCarta > corto / 3) { const c = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' }); if (c) anotar(c, 0, 0); }
+      const lado = ladoCarta ? Math.max(90, Math.min(corto, ladoCarta * 2.6)) : corto / [2, 3, 4, 5][ronda++ % 4];
+      if (!tiles || tilesClave !== Math.round(lado / 10)) { tiles = mosaicos(w, h, lado); tilesClave = Math.round(lado / 10); }
+      const t0 = performance.now();
+      for (let n = 0; n < tiles.length && performance.now() - t0 < 90; n++) {
+        const t = tiles[cursor++ % tiles.length], sub = new Uint8ClampedArray(t.lado * t.lado * 4);
+        for (let f = 0; f < t.lado; f++) { const i = ((t.y + f) * w + t.x) * 4; sub.set(img.data.subarray(i, i + t.lado * 4), f * t.lado * 4); }
+        const c = jsQR(sub, t.lado, t.lado, { inversionAttempts: 'dontInvert' });
+        if (c) anotar(c, t.x, t.y);
+      }
+      const ahora = performance.now();
+      lecturas.forEach(l => {
+        const s = Math.hypot(l.L.topRightCorner.x - l.L.topLeftCorner.x, l.L.topRightCorner.y - l.L.topLeftCorner.y);
+        ladoCarta = ladoCarta ? ladoCarta * .8 + s * .2 : s; ultimaLectura = ahora; recientes.set(l.qr, { ...l, t: ahora });
+      });
+      if (ladoCarta && ahora - ultimaLectura > 2500) ladoCarta = null;
+      // Dibujo del contorno y la letra leída
+      if (dibujo.width !== w) { dibujo.width = w; dibujo.height = h; }
+      const g = dibujo.getContext('2d'); g.clearRect(0, 0, w, h);
+      const col = { A: '#ef4444', B: '#3b82f6', C: '#f59e0b', D: '#22c55e' };
+      for (const [q, l] of recientes) {
+        if (ahora - l.t > 700) { recientes.delete(q); continue; }
+        const p = [l.L.topLeftCorner, l.L.topRightCorner, l.L.bottomRightCorner, l.L.bottomLeftCorner];
+        g.lineWidth = 6; g.strokeStyle = l.seguro ? col[l.letra] : '#fff';
+        g.beginPath(); p.forEach((c, i) => i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y)); g.closePath(); g.stroke();
+        const cx = p.reduce((s, c) => s + c.x, 0) / 4, cy = p.reduce((s, c) => s + c.y, 0) / 4;
+        g.font = `900 ${Math.max(26, w / 16)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(cx - w / 10, cy - w / 26, w / 5, w / 13);
+        g.fillStyle = '#fff'; g.fillText(`${q.slice(3)}→${l.letra}`, cx, cy);
+      }
+      return lecturas;
+    }
+
+    function alLeer(lecturas) {
+      if (!sala || sala.revelarCorrecta) return;
+      const ahora = Date.now(), r = respActuales();
+      for (const l of lecturas) {
+        if (modo === 'manual') { // solo selecciona la tarjeta; el profesor pulsa la letra
+          if ($('selectQr').value !== l.qr) { $('selectQr').value = l.qr; aviso(`${l.qr} seleccionada: pulsa A, B, C o D`); }
+          return;
+        }
+        if (!l.seguro || (enfriar.get(l.qr) || 0) > ahora) continue;
+        const e = estable.get(l.qr);
+        if (e && e.letra === l.letra && ahora - e.t < 900) e.n++; else estable.set(l.qr, { letra: l.letra, n: 1 });
+        estable.get(l.qr).t = ahora;
+        // misma letra en 2 fotogramas seguidos y distinta de la ya guardada
+        if (estable.get(l.qr).n >= 2 && r[l.qr] !== l.letra && l.letra in (pregunta()?.opciones || {})) {
+          enfriar.set(l.qr, ahora + 1200); votar(l.qr, l.letra);
+        }
+      }
+    }
+
+    function bucle() {
+      if (video.readyState >= 2) { try { const l = analizar(); if (l.length) alLeer(l); } catch (e) { console.error(e); } }
+      setTimeout(() => requestAnimationFrame(bucle), 110);
+    }
+
+    $('btnCamara').addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        video.srcObject = stream; await video.play();
+        $('camara').style.display = 'block'; $('btnCamara').style.display = 'none';
+        navigator.wakeLock?.request('screen').catch(() => {});
+        bucle();
+      } catch (err) {
+        alert(err.name === 'NotAllowedError'
+          ? 'Permiso de cámara denegado. En Safari: «aA» → Ajustes del sitio web → Cámara → Permitir.'
+          : 'No se pudo abrir la cámara. Abre la página con https:// (o localhost), no como archivo.');
+      }
+    });
+
+    /* ---------- Botones ---------- */
+    function cambiarModo(m) {
+      modo = m; localStorage.setItem('cardscore_mando', JSON.stringify({ ...conf, sala: $('salaScan').value, fb: $('fbScan').value, modo }));
+      $('modoAuto').className = m === 'auto' ? 'pulsado' : 'gris'; $('modoManual').className = m === 'manual' ? 'pulsado' : 'gris';
+    }
+    $('modoAuto').addEventListener('click', () => cambiarModo('auto'));
+    $('modoManual').addEventListener('click', () => cambiarModo('manual'));
+    cambiarModo(modo);
+    document.querySelectorAll('.btn-letra').forEach(b => b.addEventListener('click', () => votar($('selectQr').value, b.dataset.resp)));
+
+    async function cambiarEstado(cambios) {
+      if (!sala) return;
+      try {
+        if (fbBase()) await fb('', 'PATCH', { ...cambios, actualizadoEn: Date.now() });
+        else { const st = leerLocal(); Object.assign(st, cambios); localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); }
+        Object.assign(sala, cambios); estable.clear(); enfriar.clear(); pintar();
+      } catch (e) { aviso('⚠️ ' + e.message, true); }
+    }
+    const total = () => sala?.preguntas?.length || 0;
+    $('btnAnt').addEventListener('click', () => sala && cambiarEstado({ indicePregunta: Math.max(0, sala.indicePregunta - 1), revelarCorrecta: false }));
+    $('btnSig').addEventListener('click', () => sala && cambiarEstado({ indicePregunta: Math.min(total() - 1, sala.indicePregunta + 1), revelarCorrecta: false }));
+    $('btnRevelar').addEventListener('click', () => sala && cambiarEstado({ revelarCorrecta: !sala.revelarCorrecta }));
+    $('btnCargarSala').addEventListener('click', () => { cambiarModo(modo); $('cajaSala').open = false; sincronizar(); });
+
+    if (!$('salaScan').value) $('cajaSala').open = true;
+    sincronizar();
+    setInterval(sincronizar, 1000);
+    window.addEventListener('storage', e => { if (e.key === STORAGE_KEY && !fbBase()) sincronizar(); });
+  </script>
+</body>
+</html>
