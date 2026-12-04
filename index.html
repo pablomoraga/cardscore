@@ -54,6 +54,11 @@
     .opciones-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
     .opcion-tile { display:flex; align-items:center; gap:12px; background:var(--surface-2); color:#fff; border-radius:16px; padding:18px; min-height:86px;
       font-size:clamp(1.2rem,2vw,1.8rem); font-weight:900; text-shadow:0 2px 0 rgba(0,0,0,.18); box-shadow:inset 0 -6px 0 rgba(0,0,0,.2); transition:opacity .3s, transform .3s; }
+    /* Texto de las respuestas: se adapta a la longitud (corto = 4 columnas grandes; largo = 2×2 y letra menor) */
+    .opcion-tile .txt { flex:1; min-width:0; line-height:1.18; text-align:left; hyphens:manual; overflow-wrap:break-word; text-wrap:pretty; letter-spacing:.1px; }
+    .opciones-grid.medio, .opciones-grid.largo { grid-template-columns:repeat(2, 1fr); }
+    .opciones-grid.medio .opcion-tile { font-size:clamp(1.15rem, 2.2vw, 1.9rem); }
+    .opciones-grid.largo .opcion-tile { font-size:clamp(1.05rem, 1.9vw, 1.6rem); font-weight:800; padding:16px 20px; }
     .T-A { background:var(--A); } .T-B { background:var(--B); } .T-C { background:var(--C); } .T-D { background:var(--D); }
     .revelada .opcion-tile { opacity:.3; transform:scale(.97); }
     .revelada .opcion-tile.correcta-visible { opacity:1; transform:scale(1.03); outline:5px solid #fff; }
@@ -78,27 +83,30 @@
     .nota.apr { background:#dcfce7; color:#15803d; } .nota.sus { background:#fee2e2; color:#b91c1c; }
     footer { text-align:center; color:var(--muted); font-size:.85rem; padding:10px 20px 28px; }
     footer a { color:var(--accent); }
+    .subir-img { display:flex; align-items:center; justify-content:center; padding:10px; margin-bottom:10px; border:2px dashed #c4b5fd; border-radius:12px; color:var(--accent); font-weight:800; cursor:pointer; }
+    .subir-img:hover { background:#f5f3ff; }
+    .miniatura { width:64px; height:44px; object-fit:contain; background:#fff; border:1px solid var(--surface-2); border-radius:8px; vertical-align:middle; }
+    .img-pregunta[src^="data:image/svg"] { width:360px; }
     .msg-ok { color:#15803d; } .msg-err { color:#b91c1c; white-space:pre-line; }
     #avisosImagenes { color:#92400e !important; }
     dialog.dlg { border:none; border-radius:22px; padding:24px; background:#fff; color:var(--text); max-width:420px; text-align:center; box-shadow:0 10px 0 rgba(0,0,0,.12); }
     dialog.dlg::backdrop { background:rgba(45,20,90,.55); backdrop-filter:blur(3px); }
     /* Tarjetas: letra arriba = respuesta. B, C y D giradas hacia su lado */
     .qr-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; margin-top:16px; }
-    .qr-card { position:relative; aspect-ratio:1; background:#fff; color:#000; border:1px dashed #bbb; border-radius:6px; break-inside:avoid; display:grid; place-items:center; }
-    .qr-card svg { width:86%; height:86%; }
+    .qr-card { position:relative; aspect-ratio:1; background:#fff; color:#000; border:1px dashed #bbb; border-radius:6px; break-inside:avoid; display:grid; place-items:center; container-type:inline-size; }
+    .qr-card svg { width:80%; height:80%; }
     /* Letras pequeñas y gris suave: el alumno ve la suya, el compañero apenas la distingue (y la cámara la ignora) */
-    .qr-card .l { position:absolute; font:700 11px Arial,sans-serif; color:#c4c4c4; }
+    .qr-card .l { position:absolute; font:700 11px Arial,sans-serif; font-size:3.3cqw; color:#c4c4c4; }
     .qr-card .a { top:2.5%; left:50%; transform:translateX(-50%); }
     .qr-card .b { right:2.5%; top:50%; transform:translateY(-50%) rotate(90deg); }
     .qr-card .c { bottom:2.5%; left:50%; transform:translateX(-50%) rotate(180deg); }
     .qr-card .d { left:2.5%; top:50%; transform:translateY(-50%) rotate(-90deg); }
-    .qr-card .num { position:absolute; top:2%; left:3%; font:800 15px Arial,sans-serif; color:#555; }
-    .qr-card .nom { position:absolute; bottom:2%; right:3%; font:600 9px Arial,sans-serif; color:#999; max-width:40%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .qr-card .num { position:absolute; top:2%; left:3%; font:800 15px Arial,sans-serif; font-size:4.5cqw; color:#555; }
+    .qr-card .nom { position:absolute; bottom:2%; right:3%; font:600 9px Arial,sans-serif; font-size:2.7cqw; color:#999; max-width:40%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     @media print {
       header, .no-print { display:none !important; }
       body { background:#fff; color:#000; } main { max-width:100%; padding:0; }
       .tab { display:none !important; } #tab-qr { display:block !important; }
-      .qr-grid { grid-template-columns:repeat(2, 9cm); gap:.4cm; justify-content:center; }
       body.imprimir-informes main, body.imprimir-informes footer { display:none !important; }
       body.imprimir-informes #informes { display:block; }
       .informe { break-after:page; box-shadow:none; border:none; padding:0; }
@@ -143,7 +151,7 @@
             <button class="primary" id="btnSiguiente">Siguiente →</button>
             <button class="warn" id="btnRevelar">Revelar (R)</button>
             <button id="btnGrafico">Gráfico (G)</button>
-            <button class="ok" id="btnAbrirMando">Abrir vista iPhone</button>
+            <button class="ok" id="btnAbrirMando">Abrir vista smartphone</button>
             <button class="danger" id="btnReiniciarPartida">Guardar sesión y reiniciar</button>
           </div>
         </div>
@@ -182,7 +190,8 @@
             <input type="text" id="opA" placeholder="Opción A" /><input type="text" id="opB" placeholder="Opción B" />
             <input type="text" id="opC" placeholder="Opción C (opcional)" /><input type="text" id="opD" placeholder="Opción D (opcional)" />
             <select id="opCorrecta"><option>A</option><option>B</option><option>C</option><option>D</option></select>
-            <input type="text" id="opImagen" placeholder="imagenes/pregunta1.png (opcional)" />
+            <input type="text" id="opImagen" placeholder="Imagen: ruta, URL o código <svg> (opcional)" />
+            <label class="subir-img">🖼 Subir imagen o SVG<input type="file" id="opImagenArchivo" accept="image/*,.svg" hidden /></label>
           </div>
           <button class="ok" id="btnAgregarPreguntaManual">Añadir al cuestionario</button>
         </div>
@@ -210,7 +219,7 @@
         </div>
         <div class="card">
           <h3>Generar o importar listado</h3>
-          <div class="fila"><input type="number" id="numTarjetasBase" value="20" min="1" max="120" style="width:100px; margin:0;" /><button class="primary" id="btnGenerarBaseAlumnos">Generar QR-01..N</button></div>
+          <div class="fila"><input type="number" id="numTarjetasBase" value="20" min="1" max="58" style="width:100px; margin:0;" /><button class="primary" id="btnGenerarBaseAlumnos">Generar QR-01..N</button></div>
           <textarea id="textoAlumnosImport" style="margin-top:10px;" placeholder="QR-01;Ana López;5A&#10;QR-02;Carlos Ruiz;5A"></textarea>
           <div class="fila"><button id="btnImportarAlumnos">Cargar listado (sustituye)</button><button id="btnExportarAlumnos">Exportar listado</button></div>
         </div>
@@ -222,9 +231,14 @@
     <section id="tab-qr" class="tab">
       <div class="card no-print">
         <h3>Tarjetas QR imprimibles</h3>
-        <p style="color:var(--muted);">El alumno sujeta la tarjeta mirando al profesor con <b>la letra de su respuesta arriba</b>; el iPhone deduce la letra por la orientación. Imprime al 100 % en cartulina mate y recorta por la línea discontinua sin quitar el margen blanco.</p>
+        <p style="color:var(--muted);">El alumno levanta la tarjeta hacia el profesor con <b>la letra de su respuesta arriba</b>, sujetándola por el margen blanco <b>sin tapar el cuadrado negro</b>; el smartphone deduce la letra por el giro. Imprime al 100 % (sin «ajustar a página») en papel o cartulina <b>mate</b> y recorta por la línea discontinua. <b>A5</b> es el tamaño recomendado: se lee desde más lejos que la de 9 cm. Máximo 58 tarjetas distintas.</p>
         <div class="fila">
-          <button class="ok" onclick="window.print()">Imprimir tarjetas</button>
+          <select id="tamTarjetas" style="width:auto; margin:0;" title="Tamaño de impresión">
+            <option value="a5">A5 · 14 cm, 1 tarjeta por hoja A5 (recomendado)</option>
+            <option value="a4x2">A5 en folio A4 · 2 por folio, cortar por la mitad</option>
+            <option value="9cm">Pequeña · 9 cm, 6 por folio A4</option>
+          </select>
+          <button class="ok" id="btnImprimirTarjetas">Imprimir tarjetas</button>
           <span style="margin-left:auto; color:var(--muted);">Añadir</span>
           <input type="number" id="numTarjetasExtra" value="5" min="1" max="100" style="width:80px; margin:0;" />
           <button class="primary" id="btnAnadirTarjetas">tarjetas nuevas</button>
@@ -318,7 +332,10 @@
         return s;
       } catch { return structuredClone(estadoInicial); }
     }
-    function guardarLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function guardarLocal() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch { alert('La memoria del navegador está llena (unos 5 MB). Usa imágenes más pequeñas o SVG, o quita imágenes de preguntas que ya no uses. El último cambio no se ha guardado.'); }
+    }
     function guardarEstado() { guardarLocal(); if (state.firebaseUrl) publicar().catch(errorFb); }
 
     /* ---------- Firebase (REST) ----------
@@ -334,7 +351,7 @@
       ultimoCambioLocal = Date.now();
       return fb('', 'PATCH', {
         app: 'CardScore', indicePregunta: state.indicePregunta, revelarCorrecta: state.revelarCorrecta,
-        preguntas: state.preguntas.map(p => ({ pregunta: p.pregunta, opciones: p.opciones, imagen: p.imagen || '' })),
+        preguntas: state.preguntas.map(p => ({ pregunta: p.pregunta, opciones: p.opciones })), // sin respuesta correcta ni imágenes
         qrs: state.alumnos.map(a => a.qr), actualizadoEn: Date.now(),
       });
     }
@@ -346,7 +363,7 @@
       Object.entries(remota.resp || {}).forEach(([k, v]) => { if (v) resp[k.replace(/^p/, '')] = v; });
       let cambio = JSON.stringify(resp) !== JSON.stringify(state.resp);
       state.resp = resp;
-      // El iPhone también puede avanzar o revelar: lo aceptamos si no acabamos de cambiarlo aquí
+      // El smartphone también puede avanzar o revelar: lo aceptamos si no acabamos de cambiarlo aquí
       if (Date.now() - ultimoCambioLocal > 2500 && (remota.indicePregunta !== state.indicePregunta || !!remota.revelarCorrecta !== state.revelarCorrecta)) {
         state.indicePregunta = Math.min(remota.indicePregunta || 0, Math.max(0, state.preguntas.length - 1));
         state.revelarCorrecta = !!remota.revelarCorrecta;
@@ -424,7 +441,7 @@
       if (letras.some((l, i) => l !== LETRAS[i])) throw new Error(`Pregunta ${num}: las opciones deben ir seguidas desde A (sin huecos).`);
       const correcta = String(item.correcta || '').toUpperCase();
       if (!letras.includes(correcta)) throw new Error(`Pregunta ${num}: "correcta" debe ser una de ${letras.join(', ')} (ahora: "${correcta || 'vacía'}").`);
-      return { pregunta: texto, opciones, correcta, imagen: String(item.imagen || '').trim().replace(/^\.\//, '') };
+      return { pregunta: texto, opciones, correcta, imagen: normalizarImagen(item.imagen) };
     }
 
     $('inputArchivoPreguntas').addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('textoImportarPreguntas').value = await f.text(); });
@@ -447,6 +464,48 @@
       { pregunta: 'El agua hierve a 100 °C a nivel del mar.', opciones: { A: 'Verdadero', B: 'Falso' }, correcta: 'A' }], null, 2), 'application/json'));
     $('btnPlantillaTxt').addEventListener('click', () => descargarArchivo('cardscore_preguntas.txt',
       'PREGUNTA: ¿Qué planeta está más cerca del Sol?\nA: Venus\nB: Mercurio\nC: Marte\nD: Júpiter\nCORRECTA: B\nIMAGEN: imagenes/pregunta1.png\n---\nPREGUNTA: El agua hierve a 100 °C a nivel del mar.\nA: Verdadero\nB: Falso\nCORRECTA: A\n', 'text/plain'));
+    /* ---------- Imágenes y gráficos ---------- */
+    // Admite: ruta (imagenes/x.png), URL https, data: URL o código <svg>…</svg> pegado (se guarda como data: URL)
+    function normalizarImagen(v) {
+      v = String(v || '').trim().replace(/^\.\//, '');
+      if (/^<svg[\s>]/i.test(v) || /^<\?xml[^>]*>\s*<svg[\s>]/i.test(v)) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(v);
+      return v;
+    }
+    // Lee un archivo: SVG tal cual; fotos grandes se reducen a 1200 px para no llenar la memoria del navegador
+    function leerImagen(file) {
+      return new Promise((ok, mal) => {
+        const r = new FileReader(); r.onerror = () => mal(new Error('No se pudo leer el archivo.'));
+        if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) { r.onload = () => ok(normalizarImagen(r.result)); r.readAsText(file); return; }
+        if (!file.type.startsWith('image/')) return mal(new Error('Elige una imagen (PNG, JPG, GIF, WebP) o un SVG.'));
+        r.onload = () => {
+          if (file.size <= 300 * 1024) return ok(r.result);
+          const img = new Image();
+          img.onload = () => {
+            const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+            c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+            const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+            ok(c.toDataURL('image/jpeg', .85));
+          };
+          img.onerror = () => mal(new Error('Formato de imagen no compatible.')); img.src = r.result;
+        };
+        r.readAsDataURL(file);
+      });
+    }
+    const esIncrustada = v => /^data:/.test(v || '');
+    $('opImagenArchivo').addEventListener('change', async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { $('opImagen').value = await leerImagen(f); $('opImagen').dataset.nombre = f.name; } catch (err) { alert(err.message); }
+      e.target.value = '';
+    });
+    // Cambiar o quitar la imagen de una pregunta ya creada
+    const inputImgFila = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*,.svg', hidden: true });
+    document.body.appendChild(inputImgFila);
+    inputImgFila.addEventListener('change', async () => {
+      const f = inputImgFila.files[0], i = +inputImgFila.dataset.i; inputImgFila.value = '';
+      if (!f || !state.preguntas[i]) return;
+      try { state.preguntas[i].imagen = await leerImagen(f); guardarEstado(); renderTodo(); } catch (err) { alert(err.message); }
+    });
+
     $('btnAgregarPreguntaManual').addEventListener('click', () => {
       try {
         state.preguntas.push(normalizarPregunta({
@@ -487,15 +546,26 @@
     });
     $('btnGenerarBaseAlumnos').addEventListener('click', () => {
       if (state.alumnos.length && !confirm('¿Sustituir el listado actual por alumnos genéricos?')) return;
-      const n = Math.max(1, Math.min(120, +$('numTarjetasBase').value || 20));
+      const n = Math.max(1, Math.min(MAX_TARJETAS, +$('numTarjetasBase').value || 20));
       state.alumnos = Array.from({ length: n }, (_, i) => ({ qr: normQR(i + 1), nombre: `Alumno ${String(i + 1).padStart(2, '0')}`, grupo: 'Clase' }));
       guardarEstado(); renderTodo();
     });
+    // Tamaño de impresión: A5 = tarjeta de 14 cm (celdas de ~2,2 cm, se leen desde más lejos)
+    const PAGINA = {
+      a5: '@page { size: A5 portrait; margin: 3.55cm 0 0 0; } .qr-grid { display:block !important; } .qr-card { width:13.9cm; margin:0 auto; break-after:page; }',
+      a4x2: '@page { size: A4 portrait; margin: .45cm 0 0 0; } .qr-grid { display:block !important; } .qr-card { width:13.9cm; margin:0 auto .95cm; } .qr-card:nth-child(even) { break-after:page; margin-bottom:0; }',
+      '9cm': '@page { size: A4 portrait; margin: 1cm; } .qr-grid { grid-template-columns:repeat(2, 9cm) !important; gap:.4cm !important; justify-content:center; } .qr-card { width:9cm; }',
+    };
+    const estiloImpresion = document.head.appendChild(document.createElement('style'));
+    function aplicarTamano() { estiloImpresion.textContent = `@media print { ${PAGINA[$('tamTarjetas').value] || PAGINA.a5} }`; }
+    $('tamTarjetas').value = state.tamTarjetas || 'a5'; aplicarTamano();
+    $('tamTarjetas').addEventListener('change', () => { state.tamTarjetas = $('tamTarjetas').value; guardarLocal(); aplicarTamano(); });
+    $('btnImprimirTarjetas').addEventListener('click', () => { aplicarTamano(); window.print(); });
     $('btnAnadirTarjetas').addEventListener('click', () => {
       // Continúa la numeración (QR-21, QR-22…) sin tocar las tarjetas ni los alumnos que ya existen
       const n = Math.max(1, Math.min(100, +$('numTarjetasExtra').value || 5));
       let max = Math.max(0, ...state.alumnos.map(a => +a.qr.replace(/\D/g, '') || 0));
-      if (max + n > 999) return alert('Máximo 999 tarjetas.');
+      if (max + n > MAX_TARJETAS) return alert(`Como máximo hay ${MAX_TARJETAS} tarjetas distintas (ahora la última es la ${max}).`);
       for (let k = 0; k < n; k++) { max++; state.alumnos.push({ qr: normQR(max), nombre: `Alumno ${String(max).padStart(2, '0')}`, grupo: 'Clase' }); }
       guardarEstado(); renderTodo(); renderTarjetasQr();
       $('contenedorQr').lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -534,16 +604,16 @@
       if (state.firebaseUrl) fb('/resp', 'DELETE').catch(errorFb);
       guardarEstado(); renderTodo();
     });
-    // Muestra un QR para abrir el mando en el iPhone (con la sala y Firebase ya puestos)
+    // Muestra un QR para abrir el mando en el smartphone (con la sala y Firebase ya puestos)
     $('btnAbrirMando').addEventListener('click', () => {
       const url = new URL('scan.html', location.href);
       url.searchParams.set('sala', state.sala);
       if (state.firebaseUrl) url.searchParams.set('fb', state.firebaseUrl);
       const avisos = [];
-      if (!state.firebaseUrl) avisos.push('Sin Firebase conectado el iPhone no recibirá la sala (pestaña «Firebase y Sala»).');
-      if (location.protocol !== 'https:') avisos.push('Esta página no es https://: el iPhone no podrá usar la cámara. Ábrela desde GitHub Pages.');
+      if (!state.firebaseUrl) avisos.push('Sin Firebase conectado el smartphone no recibirá la sala (pestaña «Firebase y Sala»).');
+      if (location.protocol !== 'https:') avisos.push('Esta página no es https://: el smartphone no podrá usar la cámara. Ábrela desde GitHub Pages.');
       const d = document.createElement('dialog'); d.className = 'dlg';
-      d.innerHTML = `<h3 style="margin-top:0">Escanea con la cámara del iPhone</h3>
+      d.innerHTML = `<h3 style="margin-top:0">Escanea con la cámara del smartphone</h3>
         <div style="background:#fff; padding:10px; border-radius:12px; width:260px; margin:0 auto">${svgQR(url.toString())}</div>
         <p style="word-break:break-all; font-size:.8rem; color:var(--muted)">${esc(url)}</p>
         ${avisos.map(a => `<p style="color:#92400e; font-size:.9rem">⚠️ ${esc(a)}</p>`).join('')}
@@ -686,18 +756,30 @@
       for (let f = 0; f < n; f++) for (let c = 0; c < n; c++) if (q.isDark(f, c)) d += `M${c + m} ${f + m}h1v1h-1z`;
       return `<svg viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
     }
+    // Marcador tipo Plickers: 5×5 celdas (borde negro + 3×3 de datos). Debe coincidir con CODIGOS de scan.html
+    const CODIGOS = [3,5,6,10,12,15,17,18,23,27,29,30,33,39,43,45,46,51,53,57,58,60,63,71,77,78,85,86,92,95,99,101,102,105,106,111,113,114,119,123,125,126,141,142,159,175,187,189,197,207,215,221,222,231,237,245,335,343];
+    const MAX_TARJETAS = CODIGOS.length;
+    function svgMarcador(qr) {
+      const n = +String(qr).replace(/\D/g, ''), v = CODIGOS[n - 1];
+      if (v === undefined) return `<div style="color:#b91c1c; font-weight:800; text-align:center">Sin marcador<br><small>(máximo ${MAX_TARJETAS} tarjetas)</small></div>`;
+      let d = 'M0 0h5v1h-5zM0 4h5v1h-5zM0 1h1v3h-1zM4 1h1v3h-1z';
+      for (let k = 0; k < 9; k++) if (v >> (8 - k) & 1) d += `M${1 + k % 3} ${1 + Math.floor(k / 3)}h1v1h-1z`;
+      return `<svg class="marcador" viewBox="0 0 5 5" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
+    }
     function renderTarjetasQr() {
       $('infoTarjetas').textContent = `${state.alumnos.length} tarjetas. Las nuevas continúan la numeración; luego pon el nombre del alumno en «Alumnos».`;
       $('contenedorQr').innerHTML = state.alumnos.map(a => `<div class="qr-card">
         <span class="l a">A</span><span class="l b">B</span><span class="l c">C</span><span class="l d">D</span>
-        ${svgQR(a.qr, true)}<span class="num">${+a.qr.replace(/\D/g, '') || a.qr}</span><span class="nom">${esc(a.nombre)}</span></div>`).join('');
+        ${svgMarcador(a.qr)}<span class="num">${+a.qr.replace(/\D/g, '') || a.qr}</span><span class="nom">${esc(a.nombre)}</span></div>`).join('');
     }
 
     /* ---------- Render ---------- */
     function renderTodo() {
       $('badgeSala').textContent = `Sala: ${state.sala}`;
       $('totalPreguntasCount').textContent = state.preguntas.length;
-      $('tablaPreguntas').innerHTML = state.preguntas.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.pregunta)}</td><td>${Object.keys(p.opciones).join(' ')}</td><td><strong>${p.correcta}</strong></td><td>${esc(p.imagen) || '—'}</td><td><button class="danger" data-del-p="${i}">Eliminar</button></td></tr>`).join('');
+      $('tablaPreguntas').innerHTML = state.preguntas.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.pregunta)}</td><td>${Object.keys(p.opciones).join(' ')}</td><td><strong>${p.correcta}</strong></td><td>${p.imagen ? `<img class="miniatura" src="${esc(p.imagen)}" alt="" title="${esIncrustada(p.imagen) ? 'Imagen incrustada' : esc(p.imagen)}" />` : '—'}</td><td style="white-space:nowrap"><button data-img-p="${i}" title="Añadir o cambiar imagen">🖼</button> ${p.imagen ? `<button data-sinimg-p="${i}" title="Quitar imagen">✕🖼</button> ` : ''}<button class="danger" data-del-p="${i}">Eliminar</button></td></tr>`).join('');
+      document.querySelectorAll('[data-img-p]').forEach(b => b.addEventListener('click', () => { inputImgFila.dataset.i = b.dataset.imgP; inputImgFila.click(); }));
+      document.querySelectorAll('[data-sinimg-p]').forEach(b => b.addEventListener('click', () => { state.preguntas[+b.dataset.sinimgP].imagen = ''; guardarEstado(); renderTodo(); }));
       document.querySelectorAll('[data-del-p]').forEach(b => b.addEventListener('click', () => {
         if (hayRespuestas(state.resp) && !confirm('Hay una partida en curso: se guardará en el historial y se reiniciará. ¿Seguir?')) return;
         archivarSesion(); state.resp = {}; state.indicePregunta = 0; state.revelarCorrecta = false;
@@ -721,7 +803,9 @@
       } else {
         $('pizarraEnunciado').textContent = p.pregunta;
         $('pizarraOpciones').innerHTML = Object.entries(p.opciones).map(([l, t]) =>
-          `<div class="opcion-tile T-${l} ${state.revelarCorrecta && p.correcta === l ? 'correcta-visible' : ''}"><span class="letra-tag L-${l}">${l}</span>${esc(t)}${state.revelarCorrecta && p.correcta === l ? ' ✓' : ''}</div>`).join('');
+          `<div class="opcion-tile T-${l} ${state.revelarCorrecta && p.correcta === l ? 'correcta-visible' : ''}"><span class="letra-tag L-${l}">${l}</span><span class="txt">${esc(t)}${state.revelarCorrecta && p.correcta === l ? ' ✓' : ''}</span></div>`).join('');
+        const largo = Math.max(...Object.values(p.opciones).map(t => t.length));
+        $('pizarraOpciones').className = 'opciones-grid ' + (largo > 45 ? 'largo' : largo > 18 ? 'medio' : '');
         if (p.imagen) {
           const img = Object.assign(document.createElement('img'), { className: 'img-pregunta', src: p.imagen, alt: '' });
           img.onerror = () => { $('pizarraMedia').innerHTML = `<div class="aviso-img">⚠️ No se encuentra la imagen <code>${esc(p.imagen)}</code>. Revisa la carpeta y el nombre.</div>`; };

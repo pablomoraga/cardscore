@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>CardScore Mando — iPhone</title>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <title>CardScore Mando — Smartphone</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
   <style>
@@ -179,10 +178,17 @@
       if (!error) { const c = $('camara'); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 220); }
     }
 
-    /* ---------- Escáner ----------
-       La tarjeta lleva «QR-07». Letra = lado de la tarjeta que apunta hacia arriba (A arriba, B derecha,
-       C abajo, D izquierda). jsQR solo lee UN código por imagen, así que con varias tarjetas analizamos
-       recuadros solapados del tamaño de ~2,6 tarjetas y tapamos cada código ya leído. */
+    /* ---------- Escáner de marcadores (tipo Plickers) ----------
+       Cada tarjeta lleva un marcador de 5×5 celdas: borde negro + 3×3 celdas de datos. Con tan pocas
+       celdas, cada una mide ~14 mm en una tarjeta de 9 cm y se lee desde el fondo del aula.
+       58 códigos elegidos para que ninguna rotación de uno se confunda con otro (distancia ≥ 2):
+       un error de una celda se rechaza en vez de leerse como otra tarjeta.
+       Letra = lado de la tarjeta que apunta hacia arriba (A arriba, B derecha, C abajo, D izquierda). */
+    const CODIGOS = [3,5,6,10,12,15,17,18,23,27,29,30,33,39,43,45,46,51,53,57,58,60,63,71,77,78,85,86,92,95,99,101,102,105,106,111,113,114,119,123,125,126,141,142,159,175,187,189,197,207,215,221,222,231,237,245,335,343];
+    const rot9 = v => { let n = 0; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) n = n << 1 | (v >> (8 - ((2 - c) * 3 + r))) & 1; return n; };
+    const DICC = new Map();
+    CODIGOS.forEach((v, i) => { for (let r = 0; r < 4; r++, v = rot9(v)) DICC.set(v, { id: i + 1, r }); });
+
     function letraPorOrientacion(L) {
       const up = { x: L.topLeftCorner.x - L.bottomLeftCorner.x, y: L.topLeftCorner.y - L.bottomLeftCorner.y };
       const der = { x: L.topRightCorner.x - L.topLeftCorner.x, y: L.topRightCorner.y - L.topLeftCorner.y };
@@ -192,54 +198,117 @@
       });
       return { letra: mejor, seguro: v < -0.8 };   // a ~45° la lectura es dudosa
     }
-    const esquinas = ['topLeftCorner', 'topRightCorner', 'bottomLeftCorner', 'bottomRightCorner'];
-    function tapar(img, w, h, L) {
-      const xs = esquinas.map(k => L[k].x), ys = esquinas.map(k => L[k].y), m = (Math.max(...xs) - Math.min(...xs)) * .12;
-      const x0 = Math.max(0, Math.floor(Math.min(...xs) - m)), x1 = Math.min(w, Math.ceil(Math.max(...xs) + m));
-      const y0 = Math.max(0, Math.floor(Math.min(...ys) - m)), y1 = Math.min(h, Math.ceil(Math.max(...ys) + m));
-      for (let y = y0; y < y1; y++) img.data.fill(255, (y * w + x0) * 4, (y * w + x1) * 4);
+
+    // Cuadrado unidad → cuadrilátero (p0..p3 en sentido horario)
+    function homografia(p) {
+      const [a0, a1, a2, a3] = p, dx1 = a1.x - a2.x, dx2 = a3.x - a2.x, dy1 = a1.y - a2.y, dy2 = a3.y - a2.y;
+      const sx = a0.x - a1.x + a2.x - a3.x, sy = a0.y - a1.y + a2.y - a3.y, den = dx1 * dy2 - dx2 * dy1;
+      const g = den ? (sx * dy2 - dx2 * sy) / den : 0, h = den ? (dx1 * sy - sx * dy1) / den : 0;
+      const a = a1.x - a0.x + g * a1.x, b = a3.x - a0.x + h * a3.x, d = a1.y - a0.y + g * a1.y, e = a3.y - a0.y + h * a3.y;
+      return (u, v) => { const z = g * u + h * v + 1; return { x: (a * u + b * v + a0.x) / z, y: (d * u + e * v + a0.y) / z }; };
     }
-    function mosaicos(w, h, lado) {
-      lado = Math.min(Math.round(lado), w, h); const paso = Math.max(20, Math.round(lado / 2)), xs = [], ys = [];
-      for (let x = 0; x + lado < w; x += paso) xs.push(x); xs.push(w - lado);
-      for (let y = 0; y + lado < h; y += paso) ys.push(y); ys.push(h - lado);
-      return [...new Set(ys)].flatMap(y => [...new Set(xs)].map(x => ({ x, y, lado })));
+
+    function detectarMarcadores(gris, w, h) {
+      const N = w * h;
+      // 1) Umbral adaptativo con imagen integral: negro = bastante más oscuro que su entorno
+      const ii = new Uint32Array((w + 1) * (h + 1));
+      for (let y = 0; y < h; y++) { let s = 0; for (let x = 0; x < w; x++) { s += gris[y * w + x]; ii[(y + 1) * (w + 1) + x + 1] = ii[y * (w + 1) + x + 1] + s; } }
+      const R = Math.max(8, Math.round(Math.max(w, h) / 30)), neg = new Uint8Array(N);
+      for (let y = 0; y < h; y++) {
+        const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+        for (let x = 0; x < w; x++) {
+          const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+          const s = ii[y1 * (w + 1) + x1] - ii[y0 * (w + 1) + x1] - ii[y1 * (w + 1) + x0] + ii[y0 * (w + 1) + x0];
+          if (gris[y * w + x] * (x1 - x0) * (y1 - y0) < s * 0.78) neg[y * w + x] = 1;
+        }
+      }
+      // 2) Componentes conexas de negro (8-vecindad, union-find)
+      const et = new Int32Array(N), padre = [0];
+      const raiz = a => { while (padre[a] !== a) a = padre[a] = padre[padre[a]]; return a; };
+      const unir = (a, b) => { a = raiz(a); b = raiz(b); if (a !== b) padre[Math.max(a, b)] = Math.min(a, b); return Math.min(a, b); };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; if (!neg[i]) continue;
+        let l = 0;
+        const vec = [x > 0 ? et[i - 1] : 0, y > 0 ? et[i - w] : 0, y > 0 && x > 0 ? et[i - w - 1] : 0, y > 0 && x < w - 1 ? et[i - w + 1] : 0];
+        for (const v of vec) if (v) l = l ? unir(l, v) : raiz(v);
+        if (!l) { l = padre.length; padre.push(l); }
+        et[i] = l;
+      }
+      const M = padre.length, area = new Int32Array(M), sx = new Float64Array(M), sy = new Float64Array(M);
+      const minX = new Int32Array(M).fill(w), maxX = new Int32Array(M).fill(-1), minY = new Int32Array(M).fill(h), maxY = new Int32Array(M).fill(-1);
+      for (let i = 0; i < N; i++) {
+        if (!et[i]) continue; const r = et[i] = raiz(et[i]), x = i % w, y = (i - x) / w;
+        area[r]++; sx[r] += x; sy[r] += y;
+        if (x < minX[r]) minX[r] = x; if (x > maxX[r]) maxX[r] = x; if (y < minY[r]) minY[r] = y; if (y > maxY[r]) maxY[r] = y;
+      }
+      const cand = new Map(), corto = Math.min(w, h);
+      for (let r = 1; r < M; r++) {
+        if (padre[r] !== r || area[r] < 50) continue;
+        const bw = maxX[r] - minX[r] + 1, bh = maxY[r] - minY[r] + 1;
+        if (bw < 9 || bh < 9 || bw > corto * .9 || bh > corto * .9 || Math.max(bw, bh) > 2.5 * Math.min(bw, bh)) continue;
+        const f = area[r] / (bw * bh); if (f < .25 || f > .97) continue;
+        cand.set(r, { cx: sx[r] / area[r], cy: sy[r] / area[r], d: -1, p: [null, null, null, null], area: area[r] });
+      }
+      if (!cand.size) return [];
+      // 3) Esquinas: punto más lejano del centro, el más lejano de ese, y los extremos a cada lado de esa diagonal
+      const pasada = fn => { for (let i = 0; i < N; i++) { const c = et[i] && cand.get(et[i]); if (c) fn(c, i % w, (i / w) | 0); } };
+      pasada((c, x, y) => { const d = (x - c.cx) ** 2 + (y - c.cy) ** 2; if (d > c.d) { c.d = d; c.p[0] = { x, y }; } });
+      cand.forEach(c => { c.d = -1; });
+      pasada((c, x, y) => { const d = (x - c.p[0].x) ** 2 + (y - c.p[0].y) ** 2; if (d > c.d) { c.d = d; c.p[2] = { x, y }; } });
+      cand.forEach(c => { c.d1 = 0; c.d3 = 0; });
+      pasada((c, x, y) => {
+        const a = c.p[0], b = c.p[2], s = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+        if (s > c.d1) { c.d1 = s; c.p[1] = { x, y }; } else if (-s > c.d3) { c.d3 = -s; c.p[3] = { x, y }; }
+      });
+      // 4) Leer las 25 celdas de cada candidato
+      const muestra = (x, y, rad) => {
+        let s = 0, n = 0; x = Math.round(x); y = Math.round(y);
+        for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+          const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) { s += gris[yy * w + xx]; n++; }
+        }
+        return n ? s / n : 255;
+      };
+      const vistos = new Set(), res = [];
+      for (const c of cand.values()) {
+        if (c.p.some(q => !q)) continue;
+        // Orden horario (en pantalla, con y hacia abajo)
+        const m = { x: (c.p[0].x + c.p[1].x + c.p[2].x + c.p[3].x) / 4, y: (c.p[0].y + c.p[1].y + c.p[2].y + c.p[3].y) / 4 };
+        const p = [...c.p].sort((a, b) => Math.atan2(a.y - m.y, a.x - m.x) - Math.atan2(b.y - m.y, b.x - m.x));
+        const lados = p.map((q, i) => Math.hypot(p[(i + 1) % 4].x - q.x, p[(i + 1) % 4].y - q.y));
+        if (Math.min(...lados) < 9 || Math.max(...lados) > 2.5 * Math.min(...lados)) continue;
+        const aq = Math.abs(p.reduce((s, q, i) => s + q.x * p[(i + 1) % 4].y - p[(i + 1) % 4].x * q.y, 0)) / 2;
+        if (c.area < aq * .45 || c.area > aq * 1.1) continue;
+        const H = homografia(p), rad = Math.max(0, Math.round(Math.min(...lados) / 5 / 6)), v = [];
+        for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const q = H((j + .5) / 5, (i + .5) / 5); v.push(muestra(q.x, q.y, rad)); }
+        const borde = v.filter((_, k) => k < 5 || k >= 20 || k % 5 === 0 || k % 5 === 4), dentro = [6, 7, 8, 11, 12, 13, 16, 17, 18].map(k => v[k]);
+        const oscuro = borde.reduce((s, x) => s + x, 0) / 16, claro = Math.max(...dentro);
+        if (claro - oscuro < 35) continue;
+        const um = (oscuro + claro) / 2;
+        if (borde.filter(x => x >= um).length > 1) continue;            // el borde tiene que ser negro
+        let bits = 0; dentro.forEach(x => { bits = bits << 1 | (x < um ? 1 : 0); });
+        const cod = DICC.get(bits); if (!cod || vistos.has(cod.id)) continue;
+        vistos.add(cod.id);
+        const r = cod.r, L = { topLeftCorner: p[r % 4], topRightCorner: p[(r + 1) % 4], bottomRightCorner: p[(r + 2) % 4], bottomLeftCorner: p[(r + 3) % 4] };
+        res.push({ qr: 'QR-' + String(cod.id).padStart(2, '0'), L, ...letraPorOrientacion(L) });
+      }
+      return res;
     }
+
     const video = $('video'), dibujo = $('dibujo'), lienzo = document.createElement('canvas'), ctx = lienzo.getContext('2d', { willReadFrequently: true });
-    let ladoCarta = null, ultimaLectura = 0, ronda = 0, cursor = 0, tiles = null, tilesClave = null;
     const recientes = new Map(), estable = new Map(), enfriar = new Map();
+    let gris = null;
 
     function analizar() {
-      const k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+      // Se analiza a 1920 px: cada celda del marcador debe ocupar ≥ 3 px para leerse
+      const k = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight));
       const w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
       if (!w || !h) return [];
-      if (lienzo.width !== w) { lienzo.width = w; lienzo.height = h; tiles = null; }
+      if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; gris = new Uint8Array(w * h); }
       ctx.drawImage(video, 0, 0, w, h);
-      const img = ctx.getImageData(0, 0, w, h), lecturas = [], vistos = new Set();
-      const anotar = (c, dx, dy) => {
-        const L = Object.fromEntries(esquinas.map(e => [e, { x: c.location[e].x + dx, y: c.location[e].y + dy }]));
-        tapar(img, w, h, L);
-        const m = /^QR-(\d{1,3})$/i.exec(c.data.trim());
-        const qr = m && 'QR-' + String(+m[1]).padStart(2, '0');
-        if (qr && !vistos.has(qr)) { vistos.add(qr); lecturas.push({ qr, L, ...letraPorOrientacion(L) }); }
-      };
-      const corto = Math.min(w, h);
-      if (!ladoCarta || ladoCarta > corto / 3) { const c = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' }); if (c) anotar(c, 0, 0); }
-      const lado = ladoCarta ? Math.max(90, Math.min(corto, ladoCarta * 2.6)) : corto / [2, 3, 4, 5][ronda++ % 4];
-      if (!tiles || tilesClave !== Math.round(lado / 10)) { tiles = mosaicos(w, h, lado); tilesClave = Math.round(lado / 10); }
-      const t0 = performance.now();
-      for (let n = 0; n < tiles.length && performance.now() - t0 < 90; n++) {
-        const t = tiles[cursor++ % tiles.length], sub = new Uint8ClampedArray(t.lado * t.lado * 4);
-        for (let f = 0; f < t.lado; f++) { const i = ((t.y + f) * w + t.x) * 4; sub.set(img.data.subarray(i, i + t.lado * 4), f * t.lado * 4); }
-        const c = jsQR(sub, t.lado, t.lado, { inversionAttempts: 'dontInvert' });
-        if (c) anotar(c, t.x, t.y);
-      }
-      const ahora = performance.now();
-      lecturas.forEach(l => {
-        const s = Math.hypot(l.L.topRightCorner.x - l.L.topLeftCorner.x, l.L.topRightCorner.y - l.L.topLeftCorner.y);
-        ladoCarta = ladoCarta ? ladoCarta * .8 + s * .2 : s; ultimaLectura = ahora; recientes.set(l.qr, { ...l, t: ahora });
-      });
-      if (ladoCarta && ahora - ultimaLectura > 2500) ladoCarta = null;
+      const d = ctx.getImageData(0, 0, w, h).data;
+      for (let i = 0, j = 0; i < gris.length; i++, j += 4) gris[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+      const lecturas = detectarMarcadores(gris, w, h), ahora = performance.now();
+      lecturas.forEach(l => recientes.set(l.qr, { ...l, t: ahora }));
       // Dibujo del contorno y la letra leída
       if (dibujo.width !== w) { dibujo.width = w; dibujo.height = h; }
       const g = dibujo.getContext('2d'); g.clearRect(0, 0, w, h);
@@ -250,7 +319,7 @@
         g.lineWidth = 6; g.strokeStyle = l.seguro ? col[l.letra] : '#fff';
         g.beginPath(); p.forEach((c, i) => i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y)); g.closePath(); g.stroke();
         const cx = p.reduce((s, c) => s + c.x, 0) / 4, cy = p.reduce((s, c) => s + c.y, 0) / 4;
-        g.font = `900 ${Math.max(26, w / 16)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = `900 ${Math.max(26, w / 22)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(cx - w / 10, cy - w / 26, w / 5, w / 13);
         g.fillStyle = '#fff'; g.fillText(`${q.slice(3)}→${l.letra}`, cx, cy);
       }
@@ -283,14 +352,14 @@
 
     $('btnCamara').addEventListener('click', async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
         video.srcObject = stream; await video.play();
         $('camara').style.display = 'block'; $('btnCamara').style.display = 'none';
         navigator.wakeLock?.request('screen').catch(() => {});
         bucle();
       } catch (err) {
         alert(err.name === 'NotAllowedError'
-          ? 'Permiso de cámara denegado. En Safari: «aA» → Ajustes del sitio web → Cámara → Permitir.'
+          ? 'Permiso de cámara denegado. En Android (Chrome): icono junto a la dirección → Permisos → Cámara → Permitir. En iPhone (Safari): «aA» → Ajustes del sitio web → Cámara → Permitir.'
           : 'No se pudo abrir la cámara. Abre la página con https:// (o localhost), no como archivo.');
       }
     });
