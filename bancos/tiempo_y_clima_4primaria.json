@@ -1,0 +1,222 @@
+[
+  {
+    "pregunta": "¿Qué es el tiempo atmosférico?",
+    "opciones": {
+      "A": "El clima que tiene un lugar durante muchos años",
+      "B": "El estado de la atmósfera en un lugar y un momento concretos",
+      "C": "La temperatura que marca el reloj",
+      "D": "Las estaciones del año"
+    },
+    "correcta": "B",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Qué es el clima de un lugar?",
+    "opciones": {
+      "A": "El tiempo atmosférico que suele hacer allí a lo largo de muchos años",
+      "B": "El tiempo que hace hoy por la mañana",
+      "C": "La cantidad de nubes que hay en el cielo ahora",
+      "D": "Lo que dice el hombre del tiempo en la tele"
+    },
+    "correcta": "A",
+    "imagen": ""
+  },
+  {
+    "pregunta": "«Hoy llueve en Sevilla». ¿De qué estamos hablando?",
+    "opciones": {
+      "A": "Del clima de Sevilla",
+      "B": "Del relieve de Sevilla",
+      "C": "Del tiempo atmosférico",
+      "D": "De la latitud de Sevilla"
+    },
+    "correcta": "C",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Con qué aparato medimos la temperatura del aire?",
+    "opciones": {
+      "A": "Pluviómetro",
+      "B": "Veleta",
+      "C": "Anemómetro",
+      "D": "Termómetro"
+    },
+    "correcta": "D",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿En qué unidad medimos normalmente la temperatura en España?",
+    "opciones": {
+      "A": "Grados centígrados (°C)",
+      "B": "Litros",
+      "C": "Kilómetros por hora",
+      "D": "Metros"
+    },
+    "correcta": "A",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Qué mide el pluviómetro?",
+    "opciones": {
+      "A": "La fuerza del viento",
+      "B": "La temperatura",
+      "C": "La cantidad de lluvia que cae",
+      "D": "La humedad de las nubes"
+    },
+    "correcta": "C",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Qué aparato nos indica de dónde viene el viento?",
+    "opciones": {
+      "A": "El termómetro",
+      "B": "La veleta",
+      "C": "El barómetro",
+      "D": "El pluviómetro"
+    },
+    "correcta": "B",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Qué aparato mide la velocidad del viento?",
+    "opciones": {
+      "A": "El termómetro",
+      "B": "El pluviómetro",
+      "C": "La brújula",
+      "D": "El anemómetro"
+    },
+    "correcta": "D",
+    "imagen": ""
+  },
+  {
+    "pregunta": "Si el termómetro marca -3 °C, ¿qué puede pasar con el agua de un charco?",
+    "opciones": {
+      "A": "Que hierva",
+      "B": "Que se evapore muy rápido",
+      "C": "Que se congele y forme hielo",
+      "D": "Que se vuelva salada"
+    },
+    "correcta": "C",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Qué son las precipitaciones?",
+    "opciones": {
+      "A": "El agua que cae de las nubes: lluvia, nieve o granizo",
+      "B": "El viento muy fuerte",
+      "C": "El calor del sol en verano",
+      "D": "La niebla que hay sobre los ríos"
+    },
+    "correcta": "A",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Cuál de estos NO es un factor del clima?",
+    "opciones": {
+      "A": "La latitud",
+      "B": "La altitud",
+      "C": "La distancia al mar",
+      "D": "El color de las casas"
+    },
+    "correcta": "D",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Qué es la altitud?",
+    "opciones": {
+      "A": "La distancia de un lugar al ecuador",
+      "B": "La altura de un lugar sobre el nivel del mar",
+      "C": "La cantidad de lluvia de un lugar",
+      "D": "La velocidad del viento"
+    },
+    "correcta": "B",
+    "imagen": ""
+  },
+  {
+    "pregunta": "Cuanto más subimos a una montaña, la temperatura…",
+    "opciones": {
+      "A": "Baja: hace más frío",
+      "B": "Sube: hace más calor",
+      "C": "Se queda siempre igual",
+      "D": "Cambia solo de noche"
+    },
+    "correcta": "A",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Qué es la latitud?",
+    "opciones": {
+      "A": "La altura de una montaña",
+      "B": "La cantidad de agua del mar",
+      "C": "La distancia de un lugar al ecuador",
+      "D": "La dirección del viento"
+    },
+    "correcta": "C",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Dónde suele hacer más calor durante todo el año?",
+    "opciones": {
+      "A": "En los polos",
+      "B": "En lo alto de las montañas",
+      "C": "Lejos del ecuador",
+      "D": "Cerca del ecuador"
+    },
+    "correcta": "D",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Cómo influye el mar en las temperaturas de la costa?",
+    "opciones": {
+      "A": "Hace que los inviernos sean muy fríos",
+      "B": "Suaviza las temperaturas: ni mucho frío ni mucho calor",
+      "C": "Hace que nunca llueva",
+      "D": "No influye en nada"
+    },
+    "correcta": "B",
+    "imagen": ""
+  },
+  {
+    "pregunta": "El clima con veranos calurosos y secos e inviernos suaves, típico de Andalucía, es el…",
+    "opciones": {
+      "A": "Clima polar",
+      "B": "Clima oceánico",
+      "C": "Clima mediterráneo",
+      "D": "Clima de montaña"
+    },
+    "correcta": "C",
+    "imagen": ""
+  },
+  {
+    "pregunta": "El clima del norte de España (Galicia, Asturias, Cantabria), con lluvias abundantes todo el año, es el…",
+    "opciones": {
+      "A": "Clima oceánico",
+      "B": "Clima desértico",
+      "C": "Clima mediterráneo",
+      "D": "Clima subtropical"
+    },
+    "correcta": "A",
+    "imagen": ""
+  },
+  {
+    "pregunta": "En un mapa del tiempo, un sol tapado en parte por una nube significa…",
+    "opciones": {
+      "A": "Tormenta con rayos",
+      "B": "Intervalos de nubes y sol",
+      "C": "Nieve",
+      "D": "Niebla"
+    },
+    "correcta": "B",
+    "imagen": ""
+  },
+  {
+    "pregunta": "¿Qué es la humedad del aire?",
+    "opciones": {
+      "A": "La fuerza con la que sopla el viento",
+      "B": "La temperatura más alta del día",
+      "C": "El ruido de los truenos",
+      "D": "La cantidad de vapor de agua que hay en el aire"
+    },
+    "correcta": "D",
+    "imagen": ""
+  }
+]
