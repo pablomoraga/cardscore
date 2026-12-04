@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>CardScore Mando — Smartphone</title>
+  <meta name="theme-color" content="#7c3aed" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="iconos/icono-192.png" />
+  <link rel="apple-touch-icon" href="iconos/icono-180.png" />
+  <script src="lib/tiempo-real.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
   <style>
@@ -27,7 +32,7 @@
     .camara { position:relative; background:#000; border-radius:16px; overflow:hidden; aspect-ratio:3/4; max-height:48vh; width:100%; display:none; margin-top:10px; }
     .camara video, .camara canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
     .camara.flash { box-shadow:inset 0 0 0 10px var(--ok); }
-    .camara.cerrada::after { content:'Respuesta revelada: votación cerrada'; position:absolute; top:8px; left:50%; transform:translateX(-50%); background:var(--err); color:#fff; padding:5px 12px; border-radius:999px; font-weight:900; font-size:.85rem; white-space:nowrap; }
+    .camara.cerrada::after { content:attr(data-msg); position:absolute; top:8px; left:50%; transform:translateX(-50%); background:var(--err); color:#fff; padding:5px 12px; border-radius:999px; font-weight:900; font-size:.85rem; white-space:nowrap; }
     .dos { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
     .tres { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:8px; }
     .grid-4 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
@@ -38,6 +43,13 @@
     .estado-voto { text-align:center; font-size:1.05rem; font-weight:800; color:#15803d; min-height:1.5em; margin-top:8px; }
     .ultimas { display:flex; gap:6px; overflow-x:auto; min-height:36px; margin-top:10px; }
     .ultimas span { flex:0 0 auto; padding:5px 11px; border-radius:12px; background:#dcfce7; color:#15803d; font-weight:900; }
+    .faltan { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; max-height:30vh; overflow-y:auto; }
+    .faltan span { padding:4px 9px; border-radius:10px; border:2px dashed #c4c2dd; color:#5b5980; font-size:.85rem; }
+    .faltan.vacio::after { content:'¡Han respondido todos!'; color:#15803d; font-weight:900; }
+    #txtReloj { background:var(--C); color:#fff; padding:3px 12px; border-radius:999px; font-size:1rem; margin-left:6px; }
+    #txtReloj.cerrada { background:#2d2a4a; }
+    #txtCola { color:#b45309; text-align:center; font-weight:900; font-size:.9rem; }
+    button.borrar { background:#fee2e2; color:#b91c1c; margin-top:10px; padding:10px; }
     details summary { font-weight:900; cursor:pointer; color:var(--accent); }
     label { color:#7a7899; }
   </style>
@@ -53,8 +65,9 @@
   </details>
 
   <div class="box">
-    <div class="estado"><span id="txtPregunta">Pregunta –</span><span id="txtRespondidas">0/0</span></div>
+    <div class="estado"><span id="txtPregunta">Pregunta –</span><span><span id="txtRespondidas">0/0</span><span id="txtReloj" hidden></span></span></div>
     <div class="estado-voto" id="msgVoto"></div>
+    <div id="txtCola" hidden></div>
   </div>
 
   <div class="box">
@@ -74,7 +87,13 @@
       <button class="btn-letra" data-resp="A">A</button><button class="btn-letra" data-resp="B">B</button>
       <button class="btn-letra" data-resp="C">C</button><button class="btn-letra" data-resp="D">D</button>
     </div>
+    <button class="borrar" id="btnBorrarVoto">🗑 Borrar la respuesta de esta tarjeta</button>
   </div>
+
+  <details class="box" id="cajaFaltan" open>
+    <summary>Faltan por responder: <span id="numFaltan">0</span></summary>
+    <div class="faltan" id="listaFaltan"></div>
+  </details>
 
   <div class="box tres">
     <button class="gris" id="btnAnt">◀</button>
@@ -82,6 +101,8 @@
     <button class="gris" id="btnSig">▶</button>
   </div>
 
+  <button id="btnInstalar" class="gris" hidden style="margin-bottom:10px">📲 Instalar el mando como app</button>
+  <p id="ayudaIos" hidden style="text-align:center; color:#fff; font-size:.85rem; margin:0 0 10px">Para instalarlo como app: botón Compartir → «Añadir a pantalla de inicio». También puedes seguir usándolo aquí, en el navegador.</p>
   <p style="text-align:center; color:rgba(255,255,255,.75); font-size:.75rem; margin:4px 0 0">© 2026 Pablo Moraga · Uso sin ánimo de lucro (CC BY-NC 4.0)</p>
 
   <script>
@@ -92,8 +113,17 @@
     $('salaScan').value = params.get('sala') || conf.sala || '';
     $('fbScan').value = params.get('fb') || conf.fb || '';
 
-    let sala = null;            // { indicePregunta, revelarCorrecta, preguntas, qrs, resp: { p0: { QR-01: 'A' } } }
+    let sala = null;            // { indicePregunta, revelarCorrecta, cerrada, preguntas, qrs, resp: { p0: { QR-01: 'A' } } }
     let modo = conf.modo || 'auto';
+    // Nombres: llegan tras «#» en el QR de la pizarra (no pasan por ningún servidor) y se guardan solo en este smartphone
+    const NOMBRES = 'cardscore_nombres';
+    let nombres = {};
+    try {
+      const todos = JSON.parse(localStorage.getItem(NOMBRES) || '{}'), h = /[#&]n=([^&]*)/.exec(location.hash);
+      if (h && $('salaScan').value) { todos[$('salaScan').value.toUpperCase()] = JSON.parse(decodeURIComponent(h[1])); localStorage.setItem(NOMBRES, JSON.stringify(todos)); }
+      nombres = todos[$('salaScan').value.toUpperCase()] || {};
+    } catch {}
+    const nombreDe = qr => nombres[qr.slice(3)] || (leerLocal()?.alumnos || []).find(a => a.qr === qr)?.nombre || '';
 
     const fbBase = () => {
       const base = $('fbScan').value.trim().replace(/\/+$/, ''), s = $('salaScan').value.trim().toUpperCase();
@@ -112,42 +142,59 @@
         resp: Object.fromEntries(Object.entries(st.resp || st.respuestasPorPregunta || {}).map(([k, v]) => ['p' + k, v])) };
     }
 
-    async function sincronizar() {
-      try {
-        const nueva = fbBase() ? await fb() : salaDesdeLocal(leerLocal());
-        if (!nueva) { $('msgVoto').textContent = fbBase() ? 'Esa sala no existe todavía: ábrela en la pizarra.' : 'Sin Firebase: abre la pizarra en este mismo navegador.'; return; }
-        sala = nueva; pintar();
-      } catch { $('msgVoto').textContent = '⚠️ Sin conexión con Firebase. Revisa la URL.'; }
+    // Con Firebase: tiempo real (cada voto y cada cambio de pregunta llega al momento); si falla, consulta cada segundo
+    let escucha = null, relojFin = 0, relojId = 0, conexion = '';
+    function recibir(nueva) {
+      if (!nueva) { sala = null; $('msgVoto').textContent = fbBase() ? 'Esa sala no existe todavía: ábrela en la pizarra.' : 'Sin Firebase: abre la pizarra en este mismo navegador.'; return; }
+      if (sala && sala.indicePregunta !== nueva.indicePregunta) { estable.clear(); enfriar.clear(); }
+      sala = JSON.parse(JSON.stringify(nueva));
+      if ((sala.cuentaId || 0) !== relojId) { relojId = sala.cuentaId || 0; relojFin = relojId ? Date.now() + (sala.cuentaRestante || 0) : 0; }
+      pintar(); enviarCola();
     }
+    function sincronizar() {
+      escucha?.cerrar(); escucha = null;
+      if (fbBase()) escucha = escucharFirebase(fbBase(), recibir, (m, e) => { conexion = m; $('modoTxt').textContent = m === 'directo' ? 'Firebase en directo' : m === 'sondeo' ? 'Firebase (consultando)' : 'sin conexión'; if (m === 'error' && !sala) $('msgVoto').textContent = '⚠️ Sin conexión con Firebase. Revisa la URL.'; });
+      else recibir(salaDesdeLocal(leerLocal()));
+    }
+    const cerrada = () => !!(sala?.revelarCorrecta || sala?.cerrada);
     const pregunta = () => sala?.preguntas?.[sala.indicePregunta];
     const respActuales = () => sala?.resp?.['p' + sala.indicePregunta] || {};
 
     function pintar() {
       $('salaTxt').textContent = $('salaScan').value.toUpperCase() || '—';
-      $('modoTxt').textContent = fbBase() ? 'Firebase' : 'local';
+      if (!fbBase()) $('modoTxt').textContent = 'local';
       const total = sala?.preguntas?.length || 0, r = respActuales(), qrs = sala?.qrs || [];
       $('txtPregunta').textContent = total ? `Pregunta ${sala.indicePregunta + 1}/${total}` : 'Sin preguntas';
       $('txtRespondidas').textContent = `${qrs.filter(q => r[q]).length}/${qrs.length} ✓`;
       $('btnRevelar').textContent = sala?.revelarCorrecta ? 'Ocultar' : 'Revelar';
-      $('camara').classList.toggle('cerrada', !!sala?.revelarCorrecta);
+      $('camara').classList.toggle('cerrada', cerrada());
+      $('camara').dataset.msg = sala?.revelarCorrecta ? 'Respuesta revelada: votación cerrada' : 'Tiempo agotado: votación cerrada';
+      // Quién falta (con nombre si la pizarra lo envió en el QR)
+      const faltan = qrs.filter(q => !r[q]);
+      $('numFaltan').textContent = faltan.length;
+      $('listaFaltan').innerHTML = faltan.map(q => `<span>${q.slice(3)}${nombreDe(q) ? ' ' + nombreDe(q).replace(/[<>&]/g, '') : ''}</span>`).join('');
+      $('listaFaltan').classList.toggle('vacio', !!qrs.length && !faltan.length);
       const ops = pregunta()?.opciones || {};
       document.querySelectorAll('.btn-letra').forEach(b => { b.disabled = !(b.dataset.resp in ops); });
       // Selector: falta = sin marca; ya votó = ✓ letra
       const sel = $('selectQr'), actual = sel.value;
       const lista = qrs.length ? qrs : Array.from({ length: 30 }, (_, i) => 'QR-' + String(i + 1).padStart(2, '0'));
-      const html = lista.map(q => `<option value="${q}">${q}${r[q] ? ' ✓ ' + r[q] : ''}</option>`).join('');
+      const html = lista.map(q => `<option value="${q}">${q}${nombreDe(q) ? ' · ' + nombreDe(q).replace(/[<>&]/g, '') : ''}${r[q] ? ' ✓ ' + r[q] : ''}</option>`).join('');
       if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; if (actual) sel.value = actual; }
     }
 
     /* ---------- Votar: cada voto va a su propia ruta, no se pisan ---------- */
     async function votar(qr, letra) {
       if (!sala) return false;
-      if (sala.revelarCorrecta) { aviso('Respuesta revelada: votación cerrada', true); return false; }
+      if (cerrada()) { aviso($('camara').dataset.msg, true); return false; }
+      let enCola = false;
       try {
         if (fbBase()) {
-          const idx = await fb('/indicePregunta');   // índice recién leído: el voto nunca cae en la pregunta anterior
-          await fb(`/resp/p${idx || 0}/${qr}`, 'PUT', letra);
-          sala.indicePregunta = idx || 0;
+          // En tiempo real el índice ya está al día; si se usa la consulta cada segundo, se relee para no votar en la pregunta anterior
+          const idx = conexion === 'directo' ? sala.indicePregunta : (await fb('/indicePregunta').catch(() => sala.indicePregunta)) || 0;
+          sala.indicePregunta = idx;
+          try { await fb(`/resp/p${idx}/${qr}`, 'PUT', letra); }
+          catch (e) { if (!(e instanceof TypeError)) throw e; encolar({ idx, qr, letra }); enCola = true; }   // sin red: se envía al volver
         } else {
           const st = leerLocal(); if (!st) return false;
           st.resp = st.resp || {}; st.resp[st.indicePregunta] = { ...(st.resp[st.indicePregunta] || {}), [qr]: letra };
@@ -156,12 +203,33 @@
       } catch (e) { aviso('⚠️ No se pudo guardar: ' + e.message, true); return false; }
       const antes = respActuales()[qr];
       sala.resp = sala.resp || {}; sala.resp['p' + sala.indicePregunta] = { ...respActuales(), [qr]: letra };
-      aviso(`${qr} → ${letra}${antes && antes !== letra ? ' (cambiada)' : ''}`);
+      aviso(`${qr} → ${letra}${antes && antes !== letra ? ' (cambiada)' : ''}${enCola ? ' · sin red, se enviará' : ''}`);
       $('ultimas').insertAdjacentHTML('afterbegin', `<span>${qr.slice(3)} ${letra}</span>`);
       while ($('ultimas').children.length > 15) $('ultimas').lastElementChild.remove();
       pintar();
       return true;
     }
+
+    /* ---------- Cola sin conexión: los votos se guardan en el smartphone y se envían al recuperar la red ---------- */
+    const COLA = 'cardscore_cola';
+    let cola = JSON.parse(localStorage.getItem(COLA) || '[]'), enviando = false;
+    function encolar(v) { cola = cola.filter(x => !(x.idx === v.idx && x.qr === v.qr)); cola.push(v); guardarCola(); }
+    function guardarCola() {
+      localStorage.setItem(COLA, JSON.stringify(cola));
+      $('txtCola').hidden = !cola.length; $('txtCola').textContent = `📶 ${cola.length} voto(s) pendientes de enviar: se enviarán al volver la conexión`;
+    }
+    async function enviarCola() {
+      if (!fbBase() || !cola.length || enviando) return;
+      enviando = true;
+      while (cola.length) {
+        try { await fb(`/resp/p${cola[0].idx}/${cola[0].qr}`, 'PUT', cola[0].letra); } catch { break; }
+        cola.shift(); guardarCola();
+      }
+      enviando = false;
+    }
+    guardarCola();
+    window.addEventListener('online', enviarCola);
+    setInterval(enviarCola, 5000);
 
     /* ---------- Aviso: pitido + destello (iOS no permite vibrar desde la web) ---------- */
     let audio = null;
@@ -327,7 +395,7 @@
     }
 
     function alLeer(lecturas) {
-      if (!sala || sala.revelarCorrecta) return;
+      if (!sala || cerrada()) return;
       const ahora = Date.now(), r = respActuales();
       for (const l of lecturas) {
         if (modo === 'manual') { // solo selecciona la tarjeta; el profesor pulsa la letra
@@ -336,10 +404,11 @@
         }
         if (!l.seguro || (enfriar.get(l.qr) || 0) > ahora) continue;
         const e = estable.get(l.qr);
-        if (e && e.letra === l.letra && ahora - e.t < 900) e.n++; else estable.set(l.qr, { letra: l.letra, n: 1 });
+        if (e && e.letra === l.letra && ahora - e.t < 1000) e.n++; else estable.set(l.qr, { letra: l.letra, n: 1, desde: ahora });
         estable.get(l.qr).t = ahora;
-        // misma letra en 2 fotogramas seguidos y distinta de la ya guardada
-        if (estable.get(l.qr).n >= 2 && r[l.qr] !== l.letra && l.letra in (pregunta()?.opciones || {})) {
+        // Confirmación: misma letra en 3 imágenes seguidas durante ≥ 0,25 s (evita leer la tarjeta mientras se gira)
+        const est = estable.get(l.qr);
+        if (est.n >= 3 && ahora - est.desde >= 250 && r[l.qr] !== l.letra && l.letra in (pregunta()?.opciones || {})) {
           enfriar.set(l.qr, ahora + 1200); votar(l.qr, l.letra);
         }
       }
@@ -383,15 +452,43 @@
       } catch (e) { aviso('⚠️ ' + e.message, true); }
     }
     const total = () => sala?.preguntas?.length || 0;
-    $('btnAnt').addEventListener('click', () => sala && cambiarEstado({ indicePregunta: Math.max(0, sala.indicePregunta - 1), revelarCorrecta: false }));
-    $('btnSig').addEventListener('click', () => sala && cambiarEstado({ indicePregunta: Math.min(total() - 1, sala.indicePregunta + 1), revelarCorrecta: false }));
+    $('btnAnt').addEventListener('click', () => sala && cambiarEstado({ indicePregunta: Math.max(0, sala.indicePregunta - 1), revelarCorrecta: false, cerrada: false, cuentaId: 0 }));
+    $('btnSig').addEventListener('click', () => sala && cambiarEstado({ indicePregunta: Math.min(total() - 1, sala.indicePregunta + 1), revelarCorrecta: false, cerrada: false, cuentaId: 0 }));
     $('btnRevelar').addEventListener('click', () => sala && cambiarEstado({ revelarCorrecta: !sala.revelarCorrecta }));
-    $('btnCargarSala').addEventListener('click', () => { cambiarModo(modo); $('cajaSala').open = false; sincronizar(); });
+    $('btnCargarSala').addEventListener('click', () => { cambiarModo(modo); $('cajaSala').open = false; nombres = JSON.parse(localStorage.getItem(NOMBRES) || '{}')[$('salaScan').value.toUpperCase()] || {}; sincronizar(); });
+
+    $('btnBorrarVoto').addEventListener('click', async () => {
+      const qr = $('selectQr').value;
+      if (!sala || !qr || !respActuales()[qr]) return aviso('Esa tarjeta no ha respondido todavía', true);
+      if (!confirm(`¿Borrar la respuesta de ${qr}${nombreDe(qr) ? ' (' + nombreDe(qr) + ')' : ''}? Podrá volver a responder.`)) return;
+      try {
+        if (fbBase()) await fb(`/resp/p${sala.indicePregunta}/${qr}`, 'DELETE');
+        else { const st = leerLocal(); delete st.resp?.[st.indicePregunta]?.[qr]; localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); }
+        delete sala.resp?.['p' + sala.indicePregunta]?.[qr]; estable.delete(qr); enfriar.delete(qr);
+        aviso(`${qr}: respuesta borrada`); pintar();
+      } catch (e) { aviso('⚠️ ' + e.message, true); }
+    });
+
+    // Cuenta atrás (la cierra la pizarra; aquí solo se muestra)
+    setInterval(() => {
+      const t = $('txtReloj');
+      if (relojFin && !sala?.revelarCorrecta) { t.hidden = false; t.className = ''; t.textContent = '⏱ ' + Math.max(0, Math.ceil((relojFin - Date.now()) / 1000)); }
+      else if (sala?.cerrada && !sala?.revelarCorrecta) { t.hidden = false; t.className = 'cerrada'; t.textContent = '⏱ cerrada'; }
+      else t.hidden = true;
+    }, 250);
+
+    // Instalar como app (además de usarlo en el navegador, como siempre)
+    let instalar = null;
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; $('btnInstalar').hidden = false; });
+    $('btnInstalar').addEventListener('click', async () => { if (!instalar) return; instalar.prompt(); await instalar.userChoice; instalar = null; $('btnInstalar').hidden = true; });
+    const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (!instalada && /iPhone|iPad/.test(navigator.userAgent)) $('ayudaIos').hidden = false;
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
     if (!$('salaScan').value) $('cajaSala').open = true;
     sincronizar();
-    setInterval(sincronizar, 1000);
     window.addEventListener('storage', e => { if (e.key === STORAGE_KEY && !fbBase()) sincronizar(); });
+    setInterval(() => { if (!fbBase()) sincronizar(); }, 1000);
   </script>
 </body>
 </html>

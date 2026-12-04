@@ -1,0 +1,16 @@
+{
+  "name": "CardScore Mando",
+  "short_name": "CardScore",
+  "description": "Mando de CardScore: lee las tarjetas de la clase con la cámara del smartphone.",
+  "id": "cardscore-mando",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#6d28d9",
+  "theme_color": "#7c3aed",
+  "lang": "es",
+  "icons": [
+    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

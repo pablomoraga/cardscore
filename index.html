@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CardScore — Pizarra</title>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <script>window.qrcode || document.write('<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"><\/script>');</script>
+  <script src="lib/tiempo-real.js"></script>
+  <link rel="icon" href="iconos/icono-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
   <style>
@@ -46,7 +49,7 @@
     textarea { min-height:150px; font-family:ui-monospace,Menlo,monospace; font-size:.88rem; }
     .fila { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
     #estadoPreguntaNum { font-family:var(--titulo); font-weight:400; font-size:1.2rem; color:var(--accent); }
-    .pizarra-box { background:linear-gradient(135deg, #7c3aed, #a855f7 50%, #3b82f6); border-radius:24px; padding:26px; box-shadow:inset 0 -6px 0 rgba(0,0,0,.15); }
+    .pizarra-box { position:relative; background:linear-gradient(135deg, #7c3aed, #a855f7 50%, #3b82f6); border-radius:24px; padding:26px; box-shadow:inset 0 -6px 0 rgba(0,0,0,.15); }
     .pregunta-titulo { background:#fff; color:var(--text); border-radius:18px; padding:22px 26px; font-size:clamp(1.6rem,3.4vw,2.8rem); font-weight:900;
       text-align:center; margin-bottom:20px; box-shadow:0 6px 0 rgba(0,0,0,.15); }
     .pizarra-cuerpo { display:grid; grid-template-columns:1fr auto; gap:20px; align-items:start; }
@@ -74,6 +77,11 @@
     th, td { text-align:left; padding:10px; border-bottom:2px solid var(--surface-2); }
     th { color:var(--muted); font-size:.78rem; text-transform:uppercase; font-weight:900; }
     tr:hover td { background:#f7f5ff; }
+    .reloj { position:absolute; top:14px; right:16px; min-width:74px; padding:6px 14px; border-radius:999px; background:#fff; color:var(--accent); font-family:var(--titulo); font-size:1.7rem; text-align:center; box-shadow:0 4px 0 rgba(0,0,0,.15); }
+    .reloj.urgente { background:var(--err); color:#fff; } .reloj.fin { background:#2d2a4a; color:#fff; font-size:1.1rem; padding:10px 14px; }
+    .barra-mini { display:inline-block; vertical-align:middle; width:110px; height:12px; border-radius:6px; background:var(--surface-2); overflow:hidden; margin-right:6px; }
+    .barra-mini i { display:block; height:100%; }
+    .chip.ok, .chip.mal { cursor:pointer; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; }
     .chip { padding:6px 12px; border-radius:999px; font-size:.85rem; font-weight:800; background:var(--surface-2); }
     .chip.ok { background:#dcfce7; color:#15803d; }
@@ -128,6 +136,7 @@
     <div class="brand">
       <span>CardScore</span>
       <span class="sala-badge" id="badgeSala"></span>
+      <span class="chip" id="badgeClase"></span>
       <span class="chip" id="badgeSync">Modo local</span>
     </div>
     <nav class="no-print">
@@ -151,11 +160,18 @@
             <button class="primary" id="btnSiguiente">Siguiente →</button>
             <button class="warn" id="btnRevelar">Revelar (R)</button>
             <button id="btnGrafico">Gráfico (G)</button>
+            <button id="btnCuenta" title="Cuenta atrás: al llegar a 0 se cierra la votación">⏱ Cuenta atrás (T)</button>
+            <select id="selTiempo" title="Duración de la cuenta atrás (las preguntas con TIEMPO propio usan el suyo)" style="width:auto; margin:0;">
+              <option value="0">Sin tiempo</option><option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option><option value="90">90 s</option>
+            </select>
+            <label title="Empieza la cuenta atrás al pasar de pregunta" style="display:flex; align-items:center; gap:4px; font-size:.85rem;"><input type="checkbox" id="chkCuentaAuto" style="width:auto; margin:0;" /> auto</label>
+            <button id="btnRapida" title="Pregunta rápida sin banco (A/B/C/D, Verdadero/Falso o Sí/No)">⚡ Rápida (Q)</button>
             <button class="ok" id="btnAbrirMando">Abrir vista smartphone</button>
             <button class="danger" id="btnReiniciarPartida">Guardar sesión y reiniciar</button>
           </div>
         </div>
         <div class="pizarra-box" id="pizarraBox">
+          <div class="reloj" id="reloj" hidden></div>
           <div class="pregunta-titulo" id="pizarraEnunciado"></div>
           <div class="pizarra-cuerpo">
             <div class="opciones-grid" id="pizarraOpciones"></div>
@@ -165,7 +181,7 @@
       </div>
       <div class="grid-2">
         <div class="card" id="cardGrafica"><h3>Distribución de respuestas</h3><div id="graficaRespuestas"></div></div>
-        <div class="card"><h3>Faltan por responder: <span id="numFaltan">0</span></h3><div class="chips" id="chipsEstadoAlumnos"></div></div>
+        <div class="card"><h3>Faltan por responder: <span id="numFaltan">0</span></h3><div class="chips" id="chipsEstadoAlumnos"></div><p style="color:var(--muted); font-size:.8rem; margin:8px 0 0;">Pulsa en un alumno que ya ha respondido para borrar su respuesta (si se leyó mal).</p></div>
       </div>
     </section>
 
@@ -199,15 +215,29 @@
       <div class="card">
         <div class="fila" style="justify-content:space-between;">
           <h3>Cuestionario activo (<span id="totalPreguntasCount">0</span> preguntas)</h3>
-          <button class="danger" id="btnLimpiarPreguntas">Vaciar cuestionario</button>
+          <div class="fila">
+            <button id="btnMezclarPreguntas" title="Cambia el orden de las preguntas">🔀 Mezclar preguntas</button>
+            <button id="btnMezclarOpciones" title="Cambia el orden de las respuestas (no toca las de 2 opciones, como Verdadero/Falso)">🔀 Mezclar respuestas</button>
+            <button class="danger" id="btnLimpiarPreguntas">Vaciar cuestionario</button>
+          </div>
         </div>
         <ul id="avisosImagenes" style="color:#fde68a;"></ul>
-        <table><thead><tr><th>#</th><th>Pregunta</th><th>Opciones</th><th>Correcta</th><th>Imagen</th><th></th></tr></thead><tbody id="tablaPreguntas"></tbody></table>
+        <table><thead><tr><th>#</th><th>Pregunta</th><th>Opciones</th><th>Correcta</th><th>Tiempo</th><th>Imagen</th><th></th></tr></thead><tbody id="tablaPreguntas"></tbody></table>
       </div>
     </section>
 
     <!-- ALUMNOS -->
     <section id="tab-alumnos" class="tab">
+      <div class="card">
+        <h3>Clase</h3>
+        <div class="fila">
+          <select id="selClase" style="width:auto; min-width:220px; margin:0;"></select>
+          <button class="primary" id="btnNuevaClase">＋ Nueva clase</button>
+          <button id="btnRenombrarClase">Renombrar</button>
+          <button class="danger" id="btnBorrarClase">Eliminar clase</button>
+        </div>
+        <p style="color:var(--muted); font-size:.85rem; margin-bottom:0;">Cada clase tiene su listado de alumnos y su historial. Las tarjetas impresas sirven para todas: la tarjeta 7 es de un alumno en 4.º A y de otro en 4.º B. Al cambiar de clase, la partida en curso se guarda en el historial de la clase anterior.</p>
+      </div>
       <div class="grid-2">
         <div class="card">
           <h3>Añadir o reasignar alumno</h3>
@@ -263,6 +293,14 @@
         <h3>Acumulado por tarjeta (todas las sesiones)</h3>
         <table><thead><tr><th>QR</th><th>Alumno</th><th>Grupo</th><th>Sesiones</th><th>Respondidas</th><th>Aciertos</th><th>Fallos</th><th>% acierto</th><th>Nota (0–10)</th></tr></thead><tbody id="tablaEstadisticas"></tbody></table>
       </div>
+      <div class="card">
+        <div class="fila" style="justify-content:space-between;">
+          <h3>Análisis por pregunta</h3>
+          <select id="selSesionAnalisis" style="width:auto; min-width:240px; margin:0;"></select>
+        </div>
+        <p style="color:var(--muted); font-size:.85rem; margin-top:0;">Las más falladas, primero: así ves qué conviene repasar y qué error es el más común.</p>
+        <table><thead><tr><th>#</th><th>Pregunta</th><th>Respondidas</th><th>% acierto</th><th>Error más elegido</th></tr></thead><tbody id="tablaAnalisis"></tbody></table>
+      </div>
       <div class="card no-print">
         <h3>Informes para familias</h3>
         <div class="fila">
@@ -270,7 +308,7 @@
           <button class="primary" id="btnInformePdf">PDF / Imprimir</button>
           <button class="ok" id="btnInformeCsv">CSV</button>
         </div>
-        <p style="color:var(--muted); font-size:.85rem; margin-bottom:0;">Cada alumno sale en una página con su resumen (respondidas, aciertos, % y nota) y el detalle de cada pregunta. Para el PDF, elige «Guardar como PDF» en la ventana de impresión. Con «Todos» sale una página por alumno.</p>
+        <p style="color:var(--muted); font-size:.85rem; margin-bottom:0;">Cada alumno sale en una página con su resumen (respondidas, aciertos, % y nota), un gráfico de su evolución por sesión y el detalle de cada pregunta. Para el PDF, elige «Guardar como PDF» en la ventana de impresión. Con «Todos» sale una página por alumno.</p>
       </div>
       <div class="card">
         <h3>Sesiones</h3>
@@ -292,7 +330,16 @@
           <input type="text" id="firebaseUrlInput" placeholder="https://TU-PROYECTO-default-rtdb.europe-west1.firebasedatabase.app" />
           <div class="fila"><button class="ok" id="btnGuardarFirebase">Conectar</button><button id="btnDesconectarFirebase">Usar solo local</button></div>
           <div id="estadoFirebaseMsg" style="margin-top:10px; font-size:.88rem; color:var(--accent); font-weight:800;"></div>
-          <p style="color:var(--muted); font-size:.85rem;">A Firebase solo se suben preguntas (sin la respuesta correcta), el estado y los votos por número de tarjeta. Los nombres y el historial se quedan en este navegador.</p>
+          <p style="color:var(--muted); font-size:.85rem;">A Firebase solo se suben preguntas (sin la respuesta correcta), el estado y los votos por número de tarjeta. Los nombres y el historial se quedan en este navegador. Los votos se borran de Firebase al guardar la sesión, al cambiar de sala y al pasar a modo local.</p>
+          <button class="danger" id="btnLimpiarFirebase">🧹 Borrar ahora los votos de esta sala en Firebase</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Copia de seguridad</h3>
+        <p style="color:var(--muted); font-size:.9rem;">Todo (clases, alumnos, preguntas con sus imágenes, historial y ajustes) vive solo en este navegador. Descarga una copia para llevarlo a otro ordenador o recuperarlo si se borra el navegador. <b>Contiene nombres de alumnos: guárdala en tu ordenador o en tu nube, nunca en el repositorio público.</b></p>
+        <div class="fila">
+          <button class="ok" id="btnCopiaDescargar">⬇ Descargar copia completa</button>
+          <label class="subir-img" style="margin:0;">⬆ Restaurar una copia<input type="file" id="inputCopia" accept=".json" hidden /></label>
         </div>
       </div>
     </section>
@@ -312,22 +359,25 @@
     const nota = (ok, n) => n ? (ok / n * 10).toLocaleString('es-ES', { maximumFractionDigits: 1 }) : '–';
     const codigoAleatorio = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), x => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x % 31]).join('');
 
+    function alumnosGenericos(n, grupo = 'Clase') { return Array.from({ length: n }, (_, i) => ({ qr: normQR(i + 1), nombre: `Alumno ${String(i + 1).padStart(2, '0')}`, grupo })); }
     const estadoInicial = {
       sala: codigoAleatorio(), tituloSesion: 'Sesión de evaluación', firebaseUrl: '',
-      indicePregunta: 0, revelarCorrecta: false, grafico: false,
+      indicePregunta: 0, revelarCorrecta: false, grafico: false, cerrada: false, cuenta: null, tiempo: 0, cuentaAuto: false,
+      clase: 'Mi clase', clases: {},   // clases: las demás clases { nombre: { alumnos, historial } }; la activa vive en alumnos/historial
       preguntas: [{ pregunta: '¿Qué planeta está más cerca del Sol?', opciones: { A: 'Venus', B: 'Mercurio', C: 'Marte', D: 'Júpiter' }, correcta: 'B', imagen: '' }],
-      alumnos: Array.from({ length: 20 }, (_, k) => k + 1).map(i => ({ qr: normQR(i), nombre: `Alumno ${String(i).padStart(2, '0')}`, grupo: 'Grupo A' })),
+      alumnos: alumnosGenericos(20, 'Grupo A'),
       resp: {},        // { "0": { "QR-01": "A" } }  partida en curso
       historial: [],   // sesiones guardadas
     };
 
     let state = cargarEstado();
     if (!localStorage.getItem(STORAGE_KEY)) guardarLocal(); // fija el código de sala desde la primera visita
-    let fbTimer = null, ultimoCambioLocal = 0;
+    let escucha = null, ultimoCambioLocal = 0;
 
     function cargarEstado() {
       try {
         const s = { ...structuredClone(estadoInicial), ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
+        s.clases = s.clases || {};
         if (s.respuestasPorPregunta) { s.resp = s.respuestasPorPregunta; delete s.respuestasPorPregunta; } // versión anterior
         return s;
       } catch { return structuredClone(estadoInicial); }
@@ -351,33 +401,37 @@
       ultimoCambioLocal = Date.now();
       return fb('', 'PATCH', {
         app: 'CardScore', indicePregunta: state.indicePregunta, revelarCorrecta: state.revelarCorrecta,
+        cerrada: !!state.cerrada, cuentaId: state.cuenta?.fin || 0, cuentaRestante: state.cuenta ? Math.max(0, state.cuenta.fin - Date.now()) : 0,
         preguntas: state.preguntas.map(p => ({ pregunta: p.pregunta, opciones: p.opciones })), // sin respuesta correcta ni imágenes
         qrs: state.alumnos.map(a => a.qr), actualizadoEn: Date.now(),
       });
     }
     function errorFb(e) { $('estadoFirebaseMsg').textContent = '⚠️ ' + e.message + ' — revisa la URL y las reglas.'; $('badgeSync').textContent = 'Firebase: error'; }
-    async function consultar() {
-      const remota = await fb();
-      if (!remota) return publicar();
+    function procesarRemota(remota) {
+      if (!remota) return publicar().catch(errorFb);
       const resp = {};
       Object.entries(remota.resp || {}).forEach(([k, v]) => { if (v) resp[k.replace(/^p/, '')] = v; });
       let cambio = JSON.stringify(resp) !== JSON.stringify(state.resp);
       state.resp = resp;
       // El smartphone también puede avanzar o revelar: lo aceptamos si no acabamos de cambiarlo aquí
       if (Date.now() - ultimoCambioLocal > 2500 && (remota.indicePregunta !== state.indicePregunta || !!remota.revelarCorrecta !== state.revelarCorrecta)) {
+        if ((remota.indicePregunta || 0) !== state.indicePregunta) { state.cerrada = false; state.cuenta = null; state.grafico = false; }
         state.indicePregunta = Math.min(remota.indicePregunta || 0, Math.max(0, state.preguntas.length - 1));
         state.revelarCorrecta = !!remota.revelarCorrecta;
         cambio = true;
       }
-      $('badgeSync').textContent = 'Firebase activo';
       if (cambio) { guardarLocal(); renderTodo(); }
     }
+    // Tiempo real: Firebase avisa de cada voto al momento; si no puede, se consulta cada segundo
     function iniciarFirebase() {
-      clearInterval(fbTimer); fbTimer = null;
+      escucha?.cerrar(); escucha = null;
       if (!state.firebaseUrl) { $('badgeSync').textContent = 'Modo local'; return; }
       $('estadoFirebaseMsg').textContent = 'Conectado. Publicando sala…';
       publicar().then(() => { $('estadoFirebaseMsg').textContent = 'Sala publicada en Firebase.'; }).catch(errorFb);
-      fbTimer = setInterval(() => consultar().catch(errorFb), 1000);
+      escucha = escucharFirebase(fbBase(), procesarRemota, (modo, e) => {
+        if (modo === 'error') errorFb(e);
+        else $('badgeSync').textContent = modo === 'directo' ? 'Firebase en directo' : 'Firebase (consultando)';
+      });
     }
     // Modo local: el mando en otra pestaña de este navegador escribe en el mismo localStorage
     window.addEventListener('storage', e => { if (e.key === STORAGE_KEY && !state.firebaseUrl) { state = cargarEstado(); renderTodo(); } });
@@ -394,6 +448,7 @@
       if (!$('tab-pizarra').classList.contains('active') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
       if (e.key === 'ArrowRight') mover(1); else if (e.key === 'ArrowLeft') mover(-1);
       else if (e.key.toLowerCase() === 'r') revelar(); else if (e.key.toLowerCase() === 'g') grafico();
+      else if (e.key.toLowerCase() === 't') botonCuenta(); else if (e.key.toLowerCase() === 'q') preguntaRapida();
     });
 
     /* ---------- Preguntas ---------- */
@@ -411,12 +466,13 @@
       return validarTodas(bloques.map(bloque => {
         const obj = { opciones: {} };
         bloque.split('\n').forEach(linea => {
-          const m = linea.trim().match(/^(PREGUNTA|A|B|C|D|CORRECTA|RESPUESTA|IMAGEN)\s*[:)]\s*(.*)$/i);
+          const m = linea.trim().match(/^(PREGUNTA|A|B|C|D|CORRECTA|RESPUESTA|IMAGEN|TIEMPO)\s*[:)]\s*(.*)$/i);
           if (!m) return;
           const k = m[1].toUpperCase(), v = m[2].trim();
           if (k === 'PREGUNTA') obj.pregunta = v;
           else if (LETRAS.includes(k)) { if (v) obj.opciones[k] = v; }
           else if (k === 'CORRECTA' || k === 'RESPUESTA') obj.correcta = v.toUpperCase();
+          else if (k === 'TIEMPO') obj.tiempo = parseInt(v, 10) || 0;
           else obj.imagen = v;
         });
         return obj;
@@ -440,8 +496,10 @@
       if (letras.length < 2) throw new Error(`Pregunta ${num}: necesita al menos las opciones A y B.`);
       if (letras.some((l, i) => l !== LETRAS[i])) throw new Error(`Pregunta ${num}: las opciones deben ir seguidas desde A (sin huecos).`);
       const correcta = String(item.correcta || '').toUpperCase();
-      if (!letras.includes(correcta)) throw new Error(`Pregunta ${num}: "correcta" debe ser una de ${letras.join(', ')} (ahora: "${correcta || 'vacía'}").`);
-      return { pregunta: texto, opciones, correcta, imagen: normalizarImagen(item.imagen) };
+      const sondeo = !correcta && item.sondeo;   // pregunta rápida sin respuesta correcta: no cuenta para la nota
+      if (!sondeo && !letras.includes(correcta)) throw new Error(`Pregunta ${num}: "correcta" debe ser una de ${letras.join(', ')} (ahora: "${correcta || 'vacía'}").`);
+      const tiempo = Math.max(0, Math.min(600, parseInt(item.tiempo, 10) || 0));
+      return { pregunta: texto, opciones, correcta: sondeo ? '' : correcta, imagen: normalizarImagen(item.imagen), ...(tiempo ? { tiempo } : {}), ...(sondeo ? { sondeo: true } : {}) };
     }
 
     $('inputArchivoPreguntas').addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('textoImportarPreguntas').value = await f.text(); });
@@ -518,8 +576,27 @@
     });
     $('btnLimpiarPreguntas').addEventListener('click', () => {
       if (!confirm('¿Vaciar el cuestionario? La partida en curso se guarda antes en el historial.')) return;
-      archivarSesion(); state.preguntas = []; state.resp = {}; state.indicePregunta = 0; state.revelarCorrecta = false;
-      if (state.firebaseUrl) fb('/resp', 'DELETE').catch(errorFb);
+      archivarSesion(); reiniciarPartida(); state.preguntas = []; state.indicePregunta = 0;
+      guardarEstado(); renderTodo();
+    });
+    /* ---------- Orden aleatorio ---------- */
+    const barajar = a => { for (let i = a.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    function antesDeReordenar() {
+      if (hayRespuestas(state.resp) && !confirm('Hay una partida en curso: se guardará en el historial y se empezará de nuevo. ¿Seguir?')) return false;
+      archivarSesion(); reiniciarPartida(); state.indicePregunta = 0; return true;
+    }
+    $('btnMezclarPreguntas').addEventListener('click', () => {
+      if (state.preguntas.length < 2 || !antesDeReordenar()) return;
+      barajar(state.preguntas); guardarEstado(); renderTodo();
+    });
+    $('btnMezclarOpciones').addEventListener('click', () => {
+      if (!state.preguntas.length || !antesDeReordenar()) return;
+      state.preguntas.forEach(p => {
+        const letras = Object.keys(p.opciones); if (letras.length < 3) return;   // Verdadero/Falso y Sí/No se quedan igual
+        const textos = barajar(letras.map(l => ({ t: p.opciones[l], ok: l === p.correcta })));
+        p.opciones = Object.fromEntries(textos.map((x, i) => [letras[i], x.t]));
+        if (!p.sondeo) p.correcta = letras[textos.findIndex(x => x.ok)];
+      });
       guardarEstado(); renderTodo();
     });
     function comprobarImagenes() {
@@ -588,10 +665,80 @@
     function mover(d) {
       if (!state.preguntas.length) return;
       state.indicePregunta = Math.max(0, Math.min(state.preguntas.length - 1, state.indicePregunta + d));
-      state.revelarCorrecta = false; state.grafico = false;
+      state.revelarCorrecta = false; state.grafico = false; state.cerrada = false; state.cuenta = null;
+      if (state.cuentaAuto) iniciarCuenta(); else { guardarEstado(); renderTodo(); }
+    }
+    /* ---------- Cuenta atrás: al llegar a 0 se cierra la votación (sin revelar) ---------- */
+    const duracion = () => state.preguntas[state.indicePregunta]?.tiempo || state.tiempo || 0;
+    function iniciarCuenta(forzar) {
+      const s = duracion() || (forzar ? 30 : 0);
+      state.cerrada = false; state.cuenta = s ? { fin: Date.now() + s * 1000, dur: s } : null;
       guardarEstado(); renderTodo();
     }
-    function revelar() { state.revelarCorrecta = !state.revelarCorrecta; if (state.revelarCorrecta) state.grafico = true; guardarEstado(); renderTodo(); }
+    function botonCuenta() {
+      if (state.cuenta) { state.cuenta = null; guardarEstado(); renderTodo(); }          // parar
+      else if (state.cerrada) { state.cerrada = false; guardarEstado(); renderTodo(); }   // reabrir
+      else iniciarCuenta(true);
+    }
+    function pintarReloj() {
+      const r = $('reloj');
+      if (state.cuenta) {
+        const quedan = Math.max(0, Math.ceil((state.cuenta.fin - Date.now()) / 1000));
+        r.hidden = false; r.className = 'reloj' + (quedan <= 5 ? ' urgente' : ''); r.textContent = quedan;
+        if (quedan <= 0) { state.cuenta = null; state.cerrada = true; pitido(); guardarEstado(); renderTodo(); }
+      } else if (state.cerrada && !state.revelarCorrecta) { r.hidden = false; r.className = 'reloj fin'; r.textContent = '⏱ Votación cerrada'; }
+      else r.hidden = true;
+      $('btnCuenta').textContent = state.cuenta ? '⏹ Parar (T)' : state.cerrada && !state.revelarCorrecta ? '🔓 Reabrir (T)' : '⏱ Cuenta atrás (T)';
+    }
+    setInterval(pintarReloj, 250);
+    let audioCtx = null;
+    function pitido() {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = 520;
+        g.gain.setValueAtTime(.2, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + .5);
+        o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + .5);
+      } catch {}
+    }
+    $('selTiempo').value = String(state.tiempo || 0);
+    $('selTiempo').addEventListener('change', e => { state.tiempo = +e.target.value; guardarLocal(); });
+    $('chkCuentaAuto').checked = !!state.cuentaAuto;
+    $('chkCuentaAuto').addEventListener('change', e => { state.cuentaAuto = e.target.checked; guardarLocal(); });
+    $('btnCuenta').addEventListener('click', botonCuenta);
+
+    /* ---------- Pregunta rápida: se inserta tras la actual y se salta a ella ---------- */
+    function insertarPregunta(p, pos) {
+      state.preguntas.splice(pos, 0, p);
+      const nueva = {};
+      Object.entries(state.resp).forEach(([k, v]) => { nueva[+k >= pos ? +k + 1 : +k] = v; });   // los votos de las siguientes se desplazan
+      state.resp = nueva;
+      if (state.firebaseUrl) fb('/resp', 'PUT', Object.fromEntries(Object.entries(nueva).map(([k, v]) => ['p' + k, v]))).catch(errorFb);
+    }
+    function preguntaRapida() {
+      const d = document.createElement('dialog'); d.className = 'dlg';
+      d.innerHTML = `<h3 style="margin-top:0">⚡ Pregunta rápida</h3>
+        <input type="text" id="rapTexto" placeholder="Enunciado (opcional: puedes decirlo en voz alta)" />
+        <select id="rapTipo"><option value="abcd">A · B · C · D</option><option value="vf">Verdadero / Falso</option><option value="sn">Sí / No</option></select>
+        <select id="rapCorrecta"><option value="">Sin respuesta correcta (sondeo, no cuenta para la nota)</option></select>
+        <div class="fila" style="justify-content:center"><button id="rapCancelar">Cancelar</button><button class="primary" id="rapCrear">Lanzar</button></div>`;
+      document.body.appendChild(d);
+      const tipos = { abcd: { A: 'Opción A', B: 'Opción B', C: 'Opción C', D: 'Opción D' }, vf: { A: 'Verdadero', B: 'Falso' }, sn: { A: 'Sí', B: 'No' } };
+      const opcionesCorrecta = () => { const t = tipos[d.querySelector('#rapTipo').value];
+        d.querySelector('#rapCorrecta').innerHTML = '<option value="">Sin respuesta correcta (sondeo, no cuenta para la nota)</option>' + Object.entries(t).map(([l, x]) => `<option value="${l}">Correcta: ${l}${x.startsWith('Opción') ? '' : ' (' + x + ')'}</option>`).join(''); };
+      opcionesCorrecta();
+      d.querySelector('#rapTipo').addEventListener('change', opcionesCorrecta);
+      d.querySelector('#rapCancelar').addEventListener('click', () => d.remove());
+      d.querySelector('#rapCrear').addEventListener('click', () => {
+        const correcta = d.querySelector('#rapCorrecta').value;
+        const p = normalizarPregunta({ pregunta: d.querySelector('#rapTexto').value.trim() || '⚡ Pregunta rápida', opciones: tipos[d.querySelector('#rapTipo').value], correcta, sondeo: !correcta }, 0);
+        const pos = state.preguntas.length ? state.indicePregunta + 1 : 0;
+        insertarPregunta(p, pos); state.indicePregunta = pos - 1; d.remove(); mover(1);
+      });
+      d.addEventListener('close', () => d.remove());
+      d.showModal(); d.querySelector('#rapTexto').focus();
+    }
+    $('btnRapida').addEventListener('click', preguntaRapida);
+    function revelar() { state.revelarCorrecta = !state.revelarCorrecta; if (state.revelarCorrecta) { state.grafico = true; state.cuenta = null; } guardarEstado(); renderTodo(); }
     function grafico() { state.grafico = !state.grafico; guardarLocal(); renderTodo(); }
     $('btnAnterior').addEventListener('click', () => mover(-1));
     $('btnSiguiente').addEventListener('click', () => mover(1));
@@ -599,34 +746,44 @@
     $('btnGrafico').addEventListener('click', grafico);
     $('btnReiniciarPartida').addEventListener('click', () => {
       if (!confirm('¿Guardar esta partida en el historial y empezar otra desde la pregunta 1?')) return;
-      archivarSesion();
-      state.resp = {}; state.indicePregunta = 0; state.revelarCorrecta = false; state.grafico = false;
-      if (state.firebaseUrl) fb('/resp', 'DELETE').catch(errorFb);
+      archivarSesion(); reiniciarPartida(); state.indicePregunta = 0; state.grafico = false;
       guardarEstado(); renderTodo();
     });
+    // Vacía los votos en curso (y en Firebase, para no dejar datos guardados)
+    function reiniciarPartida() {
+      state.resp = {}; state.revelarCorrecta = false; state.cerrada = false; state.cuenta = null;
+      if (state.firebaseUrl) fb('/resp', 'DELETE').catch(errorFb);
+    }
     // Muestra un QR para abrir el mando en el smartphone (con la sala y Firebase ya puestos)
-    $('btnAbrirMando').addEventListener('click', () => {
+    // Los nombres van tras «#»: el navegador no los envía a ningún servidor ni pasan por Firebase
+    $('btnAbrirMando').addEventListener('click', () => abrirMando(true));
+    function abrirMando(conNombres) {
+      document.querySelector('dialog.dlg-mando')?.remove();
       const url = new URL('scan.html', location.href);
       url.searchParams.set('sala', state.sala);
       if (state.firebaseUrl) url.searchParams.set('fb', state.firebaseUrl);
+      if (conNombres) url.hash = 'n=' + encodeURIComponent(JSON.stringify(Object.fromEntries(state.alumnos.map(a => [a.qr.slice(3), a.nombre.slice(0, 24)]))));
       const avisos = [];
       if (!state.firebaseUrl) avisos.push('Sin Firebase conectado el smartphone no recibirá la sala (pestaña «Firebase y Sala»).');
       if (location.protocol !== 'https:') avisos.push('Esta página no es https://: el smartphone no podrá usar la cámara. Ábrela desde GitHub Pages.');
-      const d = document.createElement('dialog'); d.className = 'dlg';
+      const d = document.createElement('dialog'); d.className = 'dlg dlg-mando';
       d.innerHTML = `<h3 style="margin-top:0">Escanea con la cámara del smartphone</h3>
-        <div style="background:#fff; padding:10px; border-radius:12px; width:260px; margin:0 auto">${svgQR(url.toString())}</div>
-        <p style="word-break:break-all; font-size:.8rem; color:var(--muted)">${esc(url)}</p>
+        <div style="background:#fff; padding:10px; border-radius:12px; width:${conNombres ? 320 : 260}px; margin:0 auto">${svgQR(url.toString())}</div>
+        <label style="display:flex; gap:6px; align-items:center; justify-content:center; font-size:.85rem; margin-top:8px"><input type="checkbox" id="chkNombresMando" style="width:auto; margin:0" ${conNombres ? 'checked' : ''} /> Ver los nombres en el smartphone (no pasan por Firebase)</label>
+        <p style="word-break:break-all; font-size:.75rem; color:var(--muted); max-height:3.2em; overflow:hidden">${esc(url.origin + url.pathname + url.search)}</p>
+        <p style="font-size:.8rem; color:var(--muted)">En el smartphone puedes instalar el mando como app (botón «📲 Instalar» o, en iPhone, Compartir → «Añadir a pantalla de inicio») o seguir usándolo en el navegador.</p>
         ${avisos.map(a => `<p style="color:#92400e; font-size:.9rem">⚠️ ${esc(a)}</p>`).join('')}
         <p style="font-size:.85rem; color:var(--muted)">Cierra esta ventana antes de proyectar.</p>
         <div class="fila" style="justify-content:center"><button onclick="window.open('${esc(url)}','_blank')">Abrir aquí</button><button class="primary" onclick="this.closest('dialog').remove()">Cerrar</button></div>`;
       document.body.appendChild(d); d.showModal();
-    });
+      d.querySelector('#chkNombresMando').addEventListener('change', e => abrirMando(e.target.checked));
+    }
 
     /* ---------- Historial de evaluación ---------- */
     const hayRespuestas = r => Object.values(r || {}).some(m => m && Object.keys(m).length);
     function fotoSesion() {
       return {
-        id: Date.now(), fecha: new Date().toISOString(), titulo: state.tituloSesion,
+        id: Date.now(), fecha: new Date().toISOString(), titulo: state.tituloSesion, clase: state.clase,
         preguntas: state.preguntas.map(p => ({ pregunta: p.pregunta, opciones: p.opciones, correcta: p.correcta })),
         alumnos: Object.fromEntries(state.alumnos.map(a => [a.qr, { nombre: a.nombre, grupo: a.grupo }])), // quién tenía cada tarjeta ese día
         resp: structuredClone(state.resp),
@@ -641,13 +798,32 @@
     function filasDetalle() {
       const filas = [];
       todasLasSesiones().forEach(s => s.preguntas.forEach((p, i) => {
+        if (!p.correcta) return;   // sondeos (preguntas rápidas sin correcta): no cuentan
         Object.entries(s.resp[i] || {}).forEach(([qr, r]) => filas.push({ s, i, qr, r, p, al: s.alumnos[qr] || { nombre: '', grupo: '' }, ok: r === p.correcta }));
       }));
       return filas;
     }
+    function renderAnalisis(filas) {
+      const sel = $('selSesionAnalisis'), previo = sel.value, sesiones = todasLasSesiones();
+      sel.innerHTML = '<option value="*">Todas las sesiones</option>' + sesiones.slice().reverse().map(s => `<option value="${s.id}">${fechaCorta(s.fecha)} · ${esc(s.titulo)}</option>`).join('');
+      sel.value = [...sel.options].some(o => o.value === previo) ? previo : (sesiones.length ? String(sesiones[sesiones.length - 1].id) : '*');
+      const elegidas = sel.value === '*' ? filas : filas.filter(f => String(f.s.id) === sel.value);
+      const grupos = new Map();   // misma pregunta en varias sesiones = una fila
+      elegidas.forEach(f => {
+        if (!grupos.has(f.p.pregunta)) grupos.set(f.p.pregunta, { num: f.i + 1, p: f.p, n: 0, ok: 0, errores: {} });
+        const g = grupos.get(f.p.pregunta); g.n++;
+        if (f.ok) g.ok++; else g.errores[f.r] = (g.errores[f.r] || 0) + 1;
+      });
+      $('tablaAnalisis').innerHTML = [...grupos.values()].sort((a, b) => a.ok / a.n - b.ok / b.n).map(g => {
+        const pct = Math.round(g.ok / g.n * 100), [l, n] = Object.entries(g.errores).sort((a, b) => b[1] - a[1])[0] || [];
+        const color = pct < 50 ? 'var(--err)' : pct < 75 ? 'var(--warn)' : 'var(--ok)';
+        return `<tr><td>${sel.value === '*' ? '' : g.num}</td><td>${esc(g.p.pregunta)}</td><td>${g.n}</td><td style="white-space:nowrap"><span class="barra-mini"><i style="width:${pct}%; background:${color}"></i></span><b>${pct}%</b></td><td>${l ? `<b>${l})</b> ${esc(g.p.opciones?.[l] || '')} · ${n} ${n === 1 ? 'alumno' : 'alumnos'}` : '—'}</td></tr>`;
+      }).join('') || '<tr><td colspan="5">Sin respuestas todavía.</td></tr>';
+    }
     function renderEstadisticas() {
       $('tituloSesionInput').value = state.tituloSesion || ''; rellenarSelectInforme();
       const filas = filasDetalle(), porQR = new Map();
+      renderAnalisis(filas);
       filas.forEach(f => {
         if (!porQR.has(f.qr)) porQR.set(f.qr, { sesiones: new Set(), n: 0, ok: 0, al: f.al });
         const x = porQR.get(f.qr); x.sesiones.add(f.s.id); x.n++; if (f.ok) x.ok++; x.al = f.al;
@@ -679,8 +855,23 @@
     }
     const alumnosInforme = () => $('selAlumnoInforme').value === '*' ? state.alumnos : state.alumnos.filter(a => a.qr === $('selAlumnoInforme').value);
     const fechaCorta = iso => new Date(iso).toLocaleDateString('es-ES');
+    // Gráfico de barras: nota de cada sesión (0–10)
+    function svgEvolucion(datos) {
+      if (datos.length < 2) return '';
+      const W = 640, H = 170, ancho = Math.min(60, (W - 40) / datos.length - 8);
+      const barras = datos.map((d, i) => {
+        const x = 30 + i * ((W - 40) / datos.length) + 4, h = d.nota / 10 * 120, y = 140 - h;
+        return `<rect x="${x}" y="${y}" width="${ancho}" height="${h}" rx="4" fill="${d.nota >= 5 ? '#22c55e' : '#ef4444'}"/>
+          <text x="${x + ancho / 2}" y="${y - 4}" font-size="11" text-anchor="middle" font-weight="700">${d.nota.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</text>
+          <text x="${x + ancho / 2}" y="156" font-size="9" text-anchor="middle" fill="#666">${esc(d.fecha)}</text>`;
+      }).join('');
+      return `<h3>Evolución (nota por sesión)</h3><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">
+        <line x1="26" y1="80" x2="${W}" y2="80" stroke="#bbb" stroke-dasharray="4 4"/><text x="0" y="84" font-size="10" fill="#888">5</text>
+        <line x1="26" y1="140" x2="${W}" y2="140" stroke="#999"/><text x="0" y="24" font-size="10" fill="#888">10</text>${barras}</svg>`;
+    }
     function htmlInforme(a) {
       const f = filasDeAlumno(a), ok = f.filter(x => x.ok).length, sesiones = [...new Map(f.map(x => [x.s.id, x.s])).values()];
+      const evolucion = svgEvolucion(sesiones.map(s => { const fs = f.filter(x => x.s.id === s.id); return { fecha: fechaCorta(s.fecha).slice(0, 5), nota: fs.filter(x => x.ok).length / fs.length * 10 }; }));
       const porSesion = sesiones.map(s => { const fs = f.filter(x => x.s.id === s.id), o = fs.filter(x => x.ok).length;
         return `<tr><td>${fechaCorta(s.fecha)}</td><td>${esc(s.titulo)}</td><td>${fs.length}</td><td>${o}</td><td>${Math.round(o / fs.length * 100)}%</td><td><b>${nota(o, fs.length)}</b></td></tr>`; }).join('');
       const detalle = f.map(x => `<tr><td>${fechaCorta(x.s.fecha)}</td><td>${esc(x.p.pregunta)}</td><td>${x.r}) ${esc(x.p.opciones?.[x.r] || '')}</td><td>${x.p.correcta}) ${esc(x.p.opciones?.[x.p.correcta] || '')}</td><td>${x.ok ? '✔' : '✘'}</td></tr>`).join('');
@@ -688,7 +879,7 @@
         <h1>Informe de respuestas</h1>
         <p class="sub"><b>${esc(a.nombre)}</b> · ${esc(a.grupo)} · Tarjeta ${a.qr} · Emitido el ${new Date().toLocaleDateString('es-ES')}</p>
         <div class="resumen"><div><b>${sesiones.length}</b>sesiones</div><div><b>${f.length}</b>respondidas</div><div><b>${ok}</b>aciertos</div><div><b>${f.length ? Math.round(ok / f.length * 100) : 0}%</b>acierto</div><div><b>${nota(ok, f.length)}</b>nota (0–10)</div></div>
-        ${f.length ? `<h3>Por sesión</h3><table><thead><tr><th>Fecha</th><th>Sesión</th><th>Respondidas</th><th>Aciertos</th><th>%</th><th>Nota</th></tr></thead><tbody>${porSesion}</tbody></table>
+        ${f.length ? `<h3>Por sesión</h3><table><thead><tr><th>Fecha</th><th>Sesión</th><th>Respondidas</th><th>Aciertos</th><th>%</th><th>Nota</th></tr></thead><tbody>${porSesion}</tbody></table>${evolucion}
         <h3>Detalle de respuestas</h3><table><thead><tr><th>Fecha</th><th>Pregunta</th><th>Su respuesta</th><th>Correcta</th><th></th></tr></thead><tbody>${detalle}</tbody></table>` : '<p>Todavía no hay respuestas registradas.</p>'}
         <p class="pie">La nota es orientativa: 10 = 100 % de aciertos en las preguntas respondidas con CardScore. © 2026 Pablo Moraga · CC BY-NC 4.0</p>
       </section>`;
@@ -733,7 +924,8 @@
     $('btnSalaAleatoria').addEventListener('click', () => { $('codigoSalaInput').value = codigoAleatorio(); });
     $('btnGuardarSala').addEventListener('click', () => {
       const cod = $('codigoSalaInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!cod) return;
+      if (!cod || cod === state.sala) return;
+      if (state.firebaseUrl) fb('', 'DELETE').catch(() => {});   // borra la sala anterior de Firebase
       state.sala = cod; guardarEstado(); renderTodo(); iniciarFirebase();
     });
     $('btnGuardarFirebase').addEventListener('click', () => {
@@ -742,8 +934,59 @@
       state.firebaseUrl = url; guardarLocal(); iniciarFirebase();
     });
     $('btnDesconectarFirebase').addEventListener('click', () => {
+      if (state.firebaseUrl) fb('', 'DELETE').catch(() => {});
       state.firebaseUrl = ''; $('firebaseUrlInput').value = ''; guardarLocal(); iniciarFirebase();
       $('estadoFirebaseMsg').textContent = 'Sincronización remota desactivada.';
+    });
+
+    $('btnLimpiarFirebase').addEventListener('click', () => {
+      if (!state.firebaseUrl) return alert('No hay Firebase conectado.');
+      if (!confirm('¿Borrar de Firebase todos los votos de esta sala? Los de la partida en curso se guardan antes en el historial.')) return;
+      archivarSesion(); reiniciarPartida(); guardarEstado(); renderTodo();
+      $('estadoFirebaseMsg').textContent = 'Votos borrados de Firebase.';
+    });
+    $('selSesionAnalisis').addEventListener('change', renderEstadisticas);
+
+    /* ---------- Copia de seguridad ---------- */
+    $('btnCopiaDescargar').addEventListener('click', () => descargarArchivo(`cardscore_copia_${hoy()}.json`, JSON.stringify({ app: 'CardScore', tipo: 'copia', version: 1, fecha: new Date().toISOString(), estado: state }), 'application/json'));
+    $('inputCopia').addEventListener('change', async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try {
+        const c = JSON.parse(await f.text());
+        if (c.app !== 'CardScore' || c.tipo !== 'copia' || !c.estado?.preguntas) throw new Error('No es una copia de CardScore.');
+        const n = 1 + Object.keys(c.estado.clases || {}).length;
+        if (!confirm(`¿Restaurar la copia del ${new Date(c.fecha).toLocaleString('es-ES')}? (${n} clase(s), ${c.estado.preguntas.length} preguntas). Sustituye TODO lo que hay ahora en este navegador.`)) return;
+        state = { ...structuredClone(estadoInicial), ...c.estado };
+        guardarLocal(); location.reload();
+      } catch (err) { alert('No se pudo restaurar: ' + err.message); }
+    });
+
+    /* ---------- Clases ---------- */
+    function cambiarClase(nombre) {
+      if (nombre === state.clase) return;
+      archivarSesion(); reiniciarPartida();
+      state.clases[state.clase] = { alumnos: state.alumnos, historial: state.historial };
+      const c = state.clases[nombre] || { alumnos: alumnosGenericos(20, nombre), historial: [] };
+      delete state.clases[nombre];
+      Object.assign(state, { clase: nombre, alumnos: c.alumnos, historial: c.historial });
+      guardarEstado(); renderTodo();
+    }
+    const pedirNombreClase = (txt, def = '') => {
+      const n = (prompt(txt, def) || '').trim().slice(0, 40);
+      if (n && (n === state.clase || state.clases[n])) { alert('Ya hay una clase con ese nombre.'); return ''; }
+      return n;
+    };
+    $('selClase').addEventListener('change', e => cambiarClase(e.target.value));
+    $('btnNuevaClase').addEventListener('click', () => { const n = pedirNombreClase('Nombre de la nueva clase (ej. 4.º B):'); if (n) cambiarClase(n); });
+    $('btnRenombrarClase').addEventListener('click', () => { const n = pedirNombreClase('Nuevo nombre de la clase:', state.clase); if (n) { state.clase = n; guardarLocal(); renderTodo(); } });
+    $('btnBorrarClase').addEventListener('click', () => {
+      const otras = Object.keys(state.clases);
+      if (!otras.length) return alert('Es la única clase. Crea otra antes de eliminar esta.');
+      if (!confirm(`¿Eliminar la clase «${state.clase}» con su listado y su historial? No se puede deshacer (descarga antes una copia de seguridad si la necesitas).`)) return;
+      reiniciarPartida();
+      const c = state.clases[otras[0]]; delete state.clases[otras[0]];
+      Object.assign(state, { clase: otras[0], alumnos: c.alumnos, historial: c.historial });
+      guardarEstado(); renderTodo();
     });
 
     /* ---------- Tarjetas ---------- */
@@ -752,6 +995,7 @@
       let q;
       try { q = qrcode(tarjeta ? 1 : 0, tarjeta ? 'H' : 'Q'); q.addData(texto); q.make(); }
       catch { q = qrcode(0, 'Q'); q.addData(texto); q.make(); }
+      if (!tarjeta && texto.length > 300) { q = qrcode(0, 'L'); q.addData(texto); q.make(); }   // URL larga (con nombres): QR menos denso
       const n = q.getModuleCount(), m = tarjeta ? 2 : 4, t = n + m * 2; let d = '';
       for (let f = 0; f < n; f++) for (let c = 0; c < n; c++) if (q.isDark(f, c)) d += `M${c + m} ${f + m}h1v1h-1z`;
       return `<svg viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
@@ -777,13 +1021,12 @@
     function renderTodo() {
       $('badgeSala').textContent = `Sala: ${state.sala}`;
       $('totalPreguntasCount').textContent = state.preguntas.length;
-      $('tablaPreguntas').innerHTML = state.preguntas.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.pregunta)}</td><td>${Object.keys(p.opciones).join(' ')}</td><td><strong>${p.correcta}</strong></td><td>${p.imagen ? `<img class="miniatura" src="${esc(p.imagen)}" alt="" title="${esIncrustada(p.imagen) ? 'Imagen incrustada' : esc(p.imagen)}" />` : '—'}</td><td style="white-space:nowrap"><button data-img-p="${i}" title="Añadir o cambiar imagen">🖼</button> ${p.imagen ? `<button data-sinimg-p="${i}" title="Quitar imagen">✕🖼</button> ` : ''}<button class="danger" data-del-p="${i}">Eliminar</button></td></tr>`).join('');
+      $('tablaPreguntas').innerHTML = state.preguntas.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.pregunta)}</td><td>${Object.keys(p.opciones).join(' ')}</td><td><strong>${p.correcta || '—'}</strong></td><td>${p.tiempo ? p.tiempo + ' s' : '—'}</td><td>${p.imagen ? `<img class="miniatura" src="${esc(p.imagen)}" alt="" title="${esIncrustada(p.imagen) ? 'Imagen incrustada' : esc(p.imagen)}" />` : '—'}</td><td style="white-space:nowrap"><button data-img-p="${i}" title="Añadir o cambiar imagen">🖼</button> ${p.imagen ? `<button data-sinimg-p="${i}" title="Quitar imagen">✕🖼</button> ` : ''}<button class="danger" data-del-p="${i}">Eliminar</button></td></tr>`).join('');
       document.querySelectorAll('[data-img-p]').forEach(b => b.addEventListener('click', () => { inputImgFila.dataset.i = b.dataset.imgP; inputImgFila.click(); }));
       document.querySelectorAll('[data-sinimg-p]').forEach(b => b.addEventListener('click', () => { state.preguntas[+b.dataset.sinimgP].imagen = ''; guardarEstado(); renderTodo(); }));
       document.querySelectorAll('[data-del-p]').forEach(b => b.addEventListener('click', () => {
         if (hayRespuestas(state.resp) && !confirm('Hay una partida en curso: se guardará en el historial y se reiniciará. ¿Seguir?')) return;
-        archivarSesion(); state.resp = {}; state.indicePregunta = 0; state.revelarCorrecta = false;
-        if (state.firebaseUrl) fb('/resp', 'DELETE').catch(errorFb);
+        archivarSesion(); reiniciarPartida(); state.indicePregunta = 0;
         state.preguntas.splice(+b.dataset.delP, 1); guardarEstado(); renderTodo();
       }));
       $('tablaAlumnos').innerHTML = state.alumnos.map((a, i) => `<tr><td><strong>${a.qr}</strong></td><td>${esc(a.nombre)}</td><td>${esc(a.grupo)}</td><td><button class="danger" data-del-a="${i}">Quitar</button></td></tr>`).join('');
@@ -826,14 +1069,26 @@
       $('chipsEstadoAlumnos').innerHTML = orden.map(a => {
         const v = resps[a.qr];
         if (!v) return `<span class="chip pendiente">${a.qr} · ${esc(a.nombre)}</span>`;
-        if (!state.revelarCorrecta) return `<span class="chip ok">${a.qr} · ${esc(a.nombre)} ✓</span>`;
-        return `<span class="chip ${v === p.correcta ? 'ok' : 'mal'}">${a.qr} · ${esc(a.nombre)} (${v})</span>`;
+        if (!state.revelarCorrecta) return `<span class="chip ok" data-borrar-voto="${a.qr}" title="Borrar su respuesta">${a.qr} · ${esc(a.nombre)} ✓</span>`;
+        return `<span class="chip ${!p.correcta || v === p.correcta ? 'ok' : 'mal'}" data-borrar-voto="${a.qr}" title="Borrar su respuesta">${a.qr} · ${esc(a.nombre)} (${v})</span>`;
       }).join('');
+      document.querySelectorAll('[data-borrar-voto]').forEach(c => c.addEventListener('click', () => {
+        const qr = c.dataset.borrarVoto;
+        if (!confirm(`¿Borrar la respuesta de ${qr} en esta pregunta? Podrá volver a responder.`)) return;
+        delete state.resp[state.indicePregunta]?.[qr];
+        if (state.firebaseUrl) fb(`/resp/p${state.indicePregunta}/${qr}`, 'DELETE').catch(errorFb);
+        guardarLocal(); renderTodo();
+      }));
+      // Clases
+      $('badgeClase').textContent = state.clase;
+      $('selClase').innerHTML = [state.clase, ...Object.keys(state.clases)].sort((a, b) => a.localeCompare(b, 'es')).map(n => `<option ${n === state.clase ? 'selected' : ''}>${esc(n)}</option>`).join('');
+      pintarReloj();
       if ($('tab-estadisticas').classList.contains('active')) renderEstadisticas();
     }
 
     renderTodo();
     iniciarFirebase();
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   </script>
 </body>
 </html>

@@ -22,9 +22,23 @@ Cada alumno levanta una tarjeta impresa girada según su respuesta (A, B, C o D)
 - **El alumno responde girando la tarjeta**: la letra que elige queda arriba.
 - **El smartphone** (`scan.html`) lee a la vez todas las tarjetas que ve la cámara y deduce la letra por el giro de cada marcador. Cada celda mide ~14 mm, así que se lee desde unos 5–6 m (en pruebas simuladas, el 98 % de las tarjetas a esa escala y sin confundir ninguna). Un marcador con una celda mal leída se descarta en vez de confundirse con otra tarjeta. Hay dos modos: automático, y «Elegir y pulsar» (escaneas la tarjeta y tocas la letra).
 - **La pizarra** (`index.html`) proyecta la pregunta y cuenta quién ha respondido sin mostrar qué. Con R revela la respuesta correcta y con G muestra el gráfico. Guarda el historial y calcula el porcentaje y la nota de 0 a 10.
-- **Firebase Realtime Database** comunica los dos dispositivos. Solo se suben las preguntas (sin la respuesta correcta), el estado y los votos por número de tarjeta. **Los nombres de los alumnos y las notas nunca salen del navegador de la pizarra.**
+- **Firebase Realtime Database** comunica los dos dispositivos en tiempo real: cada voto llega al momento y, si la conexión en directo falla, se consulta cada segundo. Solo se suben las preguntas (sin la respuesta correcta), el estado y los votos por número de tarjeta. **Los nombres de los alumnos y las notas nunca salen del navegador de la pizarra.**
 
-Son dos archivos HTML, sin instalación ni servidor propio: se alojan gratis en GitHub Pages.
+Son dos archivos HTML, sin instalación ni servidor propio: se alojan gratis en GitHub Pages. El mando se puede usar en el navegador del smartphone o **instalar como app** (botón «📲 Instalar» en Android; en iPhone, Compartir → «Añadir a pantalla de inicio»).
+
+### Novedades
+- **Lectura más fiable:** cada tarjeta se confirma en 3 imágenes seguidas antes de contar el voto, para no registrar una letra mientras se gira.
+- **Sin red no se pierde nada:** si el wifi se cae, el mando guarda los votos y los envía al volver la conexión.
+- **Cuenta atrás (T):** elige 10–90 s o pon `TIEMPO: 30` en una pregunta. Al llegar a 0 se cierra la votación sin revelar; con T se reabre. Con «auto», empieza sola al pasar de pregunta.
+- **Pregunta rápida (Q):** A/B/C/D, Verdadero/Falso o Sí/No al momento, sin banco. Si no marcas respuesta correcta, es un sondeo y no cuenta para la nota.
+- **Mezclar** preguntas o respuestas (las de 2 opciones, como Verdadero/Falso, no se tocan).
+- **Varias clases**, cada una con su listado y su historial; las mismas tarjetas sirven para todas.
+- **Análisis por pregunta** en Evaluación: las más falladas primero y el error más elegido.
+- **Evolución** de cada alumno (nota por sesión) en el informe para familias.
+- **Quién falta** también en el smartphone, con nombres si lo eliges: van en el QR, tras «#», y no pasan por Firebase.
+- **Borrar una respuesta** mal leída: desde el mando o pulsando en el alumno en la pizarra.
+- **Copia de seguridad completa** (Firebase y Sala): un archivo para llevarlo todo a otro ordenador.
+- **Limpieza de Firebase:** los votos se borran al guardar la sesión, al cambiar de sala y al pasar a modo local.
 
 ---
 
@@ -43,7 +57,7 @@ Son dos archivos HTML, sin instalación ni servidor propio: se alojan gratis en 
 ## 3. Pasos para replicarlo
 
 ### Paso 1 · Copiar el proyecto en tu GitHub
-1. Entra en https://github.com/pablomoraga/cardscore y pulsa **Fork**. Si no quieres hacer fork, crea un repositorio público y sube `index.html`, `scan.html` y la carpeta `bancos/`.
+1. Entra en https://github.com/pablomoraga/cardscore y pulsa **Fork**. Si no quieres hacer fork, crea un repositorio público y sube todos los archivos y carpetas del proyecto.
 2. En tu repositorio, ve a **Settings → Pages**.
 3. En **Source**, elige **Deploy from a branch**; luego, la rama **main** y la carpeta **/ (root)**, y pulsa **Save**.
 4. En 1–2 minutos tendrás la web en `https://TU-USUARIO.github.io/cardscore/`.
@@ -91,7 +105,7 @@ Son dos archivos HTML, sin instalación ni servidor propio: se alojan gratis en 
 2. **Tarjetas:** en **Tarjetas QR**, elige el tamaño y pulsa **Imprimir tarjetas**. Recomendado: **A5** (tarjeta de 14 cm, 1 por hoja A5; o «A5 en folio A4», 2 por folio para cortar por la mitad). Con A5 cada celda del marcador mide ~2,2 cm y se lee hasta unos 8 m; con la pequeña de 9 cm, hasta unos 5–6 m. Imprime al 100 % (sin «ajustar a página») en cartulina mate (máximo 58 tarjetas distintas) y recorta por la línea discontinua sin quitar el margen blanco. A cada alumno le toca siempre la misma tarjeta.
 3. **Preguntas:** en **Preguntas**, pega o carga un archivo TXT o JSON. En `bancos/` hay un ejemplo de 20 preguntas sobre el tiempo y el clima para 4.º de Primaria.
 
-**Formato TXT** (bloques separados por `---`; C, D e IMAGEN son opcionales):
+**Formato TXT** (bloques separados por `---`; C, D, IMAGEN y TIEMPO —segundos de cuenta atrás— son opcionales):
 ```
 PREGUNTA: ¿Con qué aparato medimos la temperatura?
 A: Pluviómetro
@@ -100,6 +114,7 @@ C: Anemómetro
 D: Termómetro
 CORRECTA: D
 IMAGEN: imagenes/termometro.png
+TIEMPO: 30
 ---
 PREGUNTA: Siguiente pregunta…
 ```
@@ -115,7 +130,7 @@ Las imágenes subidas se guardan dentro del navegador (unos 5 MB en total): las 
 ```json
 [{ "pregunta": "¿Con qué aparato medimos la temperatura?",
    "opciones": { "A": "Pluviómetro", "B": "Veleta", "C": "Anemómetro", "D": "Termómetro" },
-   "correcta": "D", "imagen": "" }]
+   "correcta": "D", "imagen": "", "tiempo": 30 }]
 ```
 
 ### Paso 5 · En clase
@@ -141,7 +156,8 @@ En **Evaluación** tienes, por alumno, las respuestas, los aciertos, el porcenta
 | No lee tarjetas lejanas | Más allá de ~6 m, acércate unos pasos. Que levanten la tarjeta por encima de la cabeza, sujetándola por el margen blanco **sin tapar el cuadrado negro**. Imprime en papel mate y evita los reflejos de ventanas y focos. |
 | Pone «Modo local» | Falta pegar la URL de Firebase en **Firebase y Sala** de ese navegador. |
 | El smartphone no recibe la pregunta | Comprueba que el smartphone y la pizarra usan el mismo código de sala: vuelve a escanear el QR de **Abrir vista smartphone**. |
-| Cambio de ordenador | Los alumnos, las preguntas y el historial se guardan en el navegador. Exporta el listado y la evaluación antes de cambiar. |
+| Cambio de ordenador | Todo se guarda en el navegador. En **Firebase y Sala → Copia de seguridad**, descarga la copia completa y restáurala en el otro ordenador. No la subas al repositorio: lleva nombres. |
+| Se cae el wifi | El mando sigue leyendo y guarda los votos («📶 N votos pendientes»); los envía solo al volver la conexión. |
 
 **Privacidad:** no escribas nombres de alumnos en las preguntas. A Firebase solo llegan números de tarjeta y letras.
 
@@ -153,11 +169,13 @@ En **Evaluación** tienes, por alumno, las respuestas, los aciertos, el porcenta
 cardscore/
 ├── index.html        Pizarra: preguntas, alumnos, tarjetas, evaluación y Firebase
 ├── scan.html         Mando del smartphone: lector de marcadores y controles
+├── lib/              qrcode.js (QR del mando) y tiempo-real.js (conexión en directo con Firebase)
+├── manifest.webmanifest, sw.js, iconos/   Para instalar el mando como app y abrirlo sin red
 ├── bancos/           Bancos de preguntas de ejemplo (TXT y JSON)
 └── README.md         Esta ficha
 ```
 
-Librería externa, cargada desde CDN: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), solo para el QR que abre el mando en el smartphone. El lector de marcadores está escrito dentro de `scan.html`, sin dependencias.
+Librería externa: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), solo para el QR que abre el mando en el smartphone. Va incluida en `lib/`; si no se pudiera cargar, se usa la copia del CDN. El lector de marcadores está escrito dentro de `scan.html`, sin dependencias.
 
 ---
 
