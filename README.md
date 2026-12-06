@@ -38,6 +38,7 @@ Son dos archivos HTML, sin instalación ni servidor propio: se alojan gratis en 
 - **Quién falta** también en el smartphone, con nombres si lo eliges: van en el QR, tras «#», y no pasan por Firebase.
 - **Borrar una respuesta** mal leída: desde el mando o pulsando en el alumno en la pizarra.
 - **Copia de seguridad completa** (Firebase y Sala): un archivo para llevarlo todo a otro ordenador.
+- **Evaluaciones** (inicial, 1.ª, 2.ª, 3.ª) y **guardado en una carpeta del ordenador**, ordenado por clase y evaluación.
 - **Limpieza de Firebase:** los votos se borran al guardar la sesión, al cambiar de sala y al pasar a modo local.
 
 ---
@@ -143,6 +144,10 @@ Las imágenes subidas se guardan dentro del navegador (unos 5 MB en total): las 
 
 ### Paso 6 · Evaluar
 En **Evaluación** tienes, por alumno, las respuestas, los aciertos, el porcentaje de acierto y una **nota de 0 a 10** (100 % = 10). También hay un resumen por sesión. Puedes exportarlo a CSV, que se abre en Excel, o a JSON.
+
+**Evaluaciones (trimestres):** en **Evaluación**, elige la *evaluación en curso* (inicial, 1.ª, 2.ª o 3.ª); cada sesión guardada queda marcada con ella. Con **Ver** consultas una evaluación o todo el curso: las tablas, el análisis y los informes se filtran. **Cerrar evaluación →** guarda la partida, guarda los datos en la carpeta y pasa a la siguiente sin borrar nada.
+
+**Guardar en una carpeta del ordenador** (Chrome o Edge de escritorio): en **Evaluación → 📁 Elegir carpeta**, elige por ejemplo *Documentos*. CardScore crea dentro una carpeta `CardScore` con una subcarpeta por clase y por evaluación (`resumen.csv`, `detalle.csv`, `sesiones.json` e `informes/` con un informe por alumno que se abre con el navegador) y una copia de seguridad diaria en `copias/`. Pulsa **💾 Guardar ahora** cuando quieras, o activa el guardado automático al «Guardar sesión y reiniciar». Tras reiniciar el navegador, el primer guardado vuelve a pedir permiso. En otros navegadores, usa «Descargar copia completa».
 
 **Informes para familias:** en **Evaluación → Informes para familias**, elige un alumno (o «Todos») y pulsa **PDF / Imprimir** (en la ventana de impresión, elige «Guardar como PDF») o **CSV**. Cada informe incluye solo los datos de ese alumno: resumen, nota y el detalle de cada pregunta.
 

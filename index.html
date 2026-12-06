@@ -284,14 +284,37 @@
         <div class="fila" style="justify-content:space-between; margin-bottom:12px;">
           <div class="fila"><label>Título de la sesión actual:</label><input type="text" id="tituloSesionInput" style="width:260px; margin:0;" /></div>
           <div class="fila">
+            <label>Evaluación en curso:</label><select id="selEvalActual" style="width:auto; margin:0;"></select>
+            <button class="warn" id="btnCerrarEval" title="Guarda los datos de esta evaluación en la carpeta y pasa a la siguiente">Cerrar evaluación →</button>
+          </div>
+          <div class="fila">
             <button class="ok" id="btnExportarCsv">CSV resumen</button>
             <button class="ok" id="btnExportarCsvDetalle">CSV detallado</button>
             <button id="btnExportarJson">JSON</button>
             <button class="danger" id="btnBorrarHistorial">Borrar historial</button>
           </div>
         </div>
-        <h3>Acumulado por tarjeta (todas las sesiones)</h3>
+        <div class="fila" style="justify-content:space-between;">
+          <h3 id="tituloAcumulado">Acumulado por tarjeta</h3>
+          <div class="fila"><label>Ver:</label><select id="selEvalVer" style="width:auto; margin:0;"></select></div>
+        </div>
         <table><thead><tr><th>QR</th><th>Alumno</th><th>Grupo</th><th>Sesiones</th><th>Respondidas</th><th>Aciertos</th><th>Fallos</th><th>% acierto</th><th>Nota (0–10)</th></tr></thead><tbody id="tablaEstadisticas"></tbody></table>
+      </div>
+      <div class="card no-print">
+        <h3>📁 Guardar en una carpeta del ordenador</h3>
+        <p style="color:var(--muted); font-size:.9rem;">CardScore crea una carpeta <b>CardScore</b> en el lugar que elijas (por ejemplo, Documentos) y guarda, por cada clase y evaluación: el resumen y el detalle en CSV (se abren con Excel), las sesiones en JSON y un informe por alumno (se abre con el navegador y se imprime o guarda como PDF). Además guarda una copia de seguridad completa por día. Los datos se quedan en tu ordenador: no se suben a internet.</p>
+        <pre id="arbolCarpeta" style="background:var(--surface-2); padding:10px 14px; border-radius:12px; font-size:.8rem; margin:0 0 12px; white-space:pre-wrap;">CardScore/
+├── 4.º A/
+│   ├── 1ª evaluación/   resumen.csv · detalle.csv · sesiones.json · informes/
+│   └── 2ª evaluación/   …
+├── 4.º B/ …
+└── copias/              cardscore_copia_2026-12-06.json …</pre>
+        <div class="fila" id="filaCarpeta">
+          <button class="primary" id="btnElegirCarpeta">📁 Elegir carpeta</button>
+          <button class="ok" id="btnGuardarCarpeta">💾 Guardar ahora</button>
+          <label style="display:flex; align-items:center; gap:6px; font-size:.9rem;"><input type="checkbox" id="chkCarpetaAuto" style="width:auto; margin:0;" /> Guardar automáticamente al pulsar «Guardar sesión y reiniciar» (al cerrar una evaluación se guarda siempre)</label>
+        </div>
+        <div id="estadoCarpeta" style="margin-top:8px; font-size:.9rem; font-weight:800;"></div>
       </div>
       <div class="card">
         <div class="fila" style="justify-content:space-between;">
@@ -363,7 +386,8 @@
     const estadoInicial = {
       sala: codigoAleatorio(), tituloSesion: 'Sesión de evaluación', firebaseUrl: '',
       indicePregunta: 0, revelarCorrecta: false, grafico: false, cerrada: false, cuenta: null, tiempo: 0, cuentaAuto: false,
-      clase: 'Mi clase', clases: {},   // clases: las demás clases { nombre: { alumnos, historial } }; la activa vive en alumnos/historial
+      clase: 'Mi clase', clases: {},
+      evaluacion: '1ª evaluación', verEvaluacion: '*', carpetaAuto: false,   // clases: las demás clases { nombre: { alumnos, historial } }; la activa vive en alumnos/historial
       preguntas: [{ pregunta: '¿Qué planeta está más cerca del Sol?', opciones: { A: 'Venus', B: 'Mercurio', C: 'Marte', D: 'Júpiter' }, correcta: 'B', imagen: '' }],
       alumnos: alumnosGenericos(20, 'Grupo A'),
       resp: {},        // { "0": { "QR-01": "A" } }  partida en curso
@@ -748,6 +772,7 @@
       if (!confirm('¿Guardar esta partida en el historial y empezar otra desde la pregunta 1?')) return;
       archivarSesion(); reiniciarPartida(); state.indicePregunta = 0; state.grafico = false;
       guardarEstado(); renderTodo();
+      if (state.carpetaAuto && carpeta) guardarEnCarpeta(true);
     });
     // Vacía los votos en curso (y en Firebase, para no dejar datos guardados)
     function reiniciarPartida() {
@@ -783,21 +808,25 @@
     const hayRespuestas = r => Object.values(r || {}).some(m => m && Object.keys(m).length);
     function fotoSesion() {
       return {
-        id: Date.now(), fecha: new Date().toISOString(), titulo: state.tituloSesion, clase: state.clase,
+        id: Date.now(), fecha: new Date().toISOString(), titulo: state.tituloSesion, clase: state.clase, evaluacion: state.evaluacion,
         preguntas: state.preguntas.map(p => ({ pregunta: p.pregunta, opciones: p.opciones, correcta: p.correcta })),
         alumnos: Object.fromEntries(state.alumnos.map(a => [a.qr, { nombre: a.nombre, grupo: a.grupo }])), // quién tenía cada tarjeta ese día
         resp: structuredClone(state.resp),
       };
     }
     function archivarSesion() { if (hayRespuestas(state.resp)) state.historial.push(fotoSesion()); }
-    function todasLasSesiones() {
-      const s = [...state.historial];
+    // Evaluaciones (trimestres). Las sesiones antiguas, sin evaluación, cuentan en la 1ª
+    const EVALUACIONES = ['Evaluación inicial', '1ª evaluación', '2ª evaluación', '3ª evaluación'];
+    const evalDe = s => s.evaluacion || '1ª evaluación';
+    function todasLasSesiones(filtrar = true) {
+      let s = [...state.historial];
       if (hayRespuestas(state.resp)) s.push({ ...fotoSesion(), titulo: state.tituloSesion + ' (en curso)' });
+      if (filtrar && state.verEvaluacion !== '*') s = s.filter(x => evalDe(x) === state.verEvaluacion);
       return s;
     }
-    function filasDetalle() {
+    function filasDetalle(sesiones = todasLasSesiones()) {
       const filas = [];
-      todasLasSesiones().forEach(s => s.preguntas.forEach((p, i) => {
+      sesiones.forEach(s => s.preguntas.forEach((p, i) => {
         if (!p.correcta) return;   // sondeos (preguntas rápidas sin correcta): no cuentan
         Object.entries(s.resp[i] || {}).forEach(([qr, r]) => filas.push({ s, i, qr, r, p, al: s.alumnos[qr] || { nombre: '', grupo: '' }, ok: r === p.correcta }));
       }));
@@ -821,7 +850,7 @@
       }).join('') || '<tr><td colspan="5">Sin respuestas todavía.</td></tr>';
     }
     function renderEstadisticas() {
-      $('tituloSesionInput').value = state.tituloSesion || ''; rellenarSelectInforme();
+      $('tituloSesionInput').value = state.tituloSesion || ''; rellenarSelectInforme(); pintarEvaluaciones();
       const filas = filasDetalle(), porQR = new Map();
       renderAnalisis(filas);
       filas.forEach(f => {
@@ -844,9 +873,9 @@
       }));
     }
     /* ---------- Informes para familias ---------- */
-    function filasDeAlumno(a) {
+    function filasDeAlumno(a, filas = filasDetalle()) {
       // Por tarjeta y nombre: si una tarjeta se reasignó, cada alumno solo ve sus propias respuestas
-      return filasDetalle().filter(f => f.qr === a.qr && (!f.al.nombre || f.al.nombre === a.nombre));
+      return filas.filter(f => f.qr === a.qr && (!f.al.nombre || f.al.nombre === a.nombre));
     }
     function rellenarSelectInforme() {
       const sel = $('selAlumnoInforme'), previo = sel.value;
@@ -869,15 +898,15 @@
         <line x1="26" y1="80" x2="${W}" y2="80" stroke="#bbb" stroke-dasharray="4 4"/><text x="0" y="84" font-size="10" fill="#888">5</text>
         <line x1="26" y1="140" x2="${W}" y2="140" stroke="#999"/><text x="0" y="24" font-size="10" fill="#888">10</text>${barras}</svg>`;
     }
-    function htmlInforme(a) {
-      const f = filasDeAlumno(a), ok = f.filter(x => x.ok).length, sesiones = [...new Map(f.map(x => [x.s.id, x.s])).values()];
+    function htmlInforme(a, filas, etiqueta = state.verEvaluacion === '*' ? 'Todo el curso' : state.verEvaluacion) {
+      const f = filasDeAlumno(a, filas), ok = f.filter(x => x.ok).length, sesiones = [...new Map(f.map(x => [x.s.id, x.s])).values()];
       const evolucion = svgEvolucion(sesiones.map(s => { const fs = f.filter(x => x.s.id === s.id); return { fecha: fechaCorta(s.fecha).slice(0, 5), nota: fs.filter(x => x.ok).length / fs.length * 10 }; }));
       const porSesion = sesiones.map(s => { const fs = f.filter(x => x.s.id === s.id), o = fs.filter(x => x.ok).length;
         return `<tr><td>${fechaCorta(s.fecha)}</td><td>${esc(s.titulo)}</td><td>${fs.length}</td><td>${o}</td><td>${Math.round(o / fs.length * 100)}%</td><td><b>${nota(o, fs.length)}</b></td></tr>`; }).join('');
       const detalle = f.map(x => `<tr><td>${fechaCorta(x.s.fecha)}</td><td>${esc(x.p.pregunta)}</td><td>${x.r}) ${esc(x.p.opciones?.[x.r] || '')}</td><td>${x.p.correcta}) ${esc(x.p.opciones?.[x.p.correcta] || '')}</td><td>${x.ok ? '✔' : '✘'}</td></tr>`).join('');
       return `<section class="informe card">
         <h1>Informe de respuestas</h1>
-        <p class="sub"><b>${esc(a.nombre)}</b> · ${esc(a.grupo)} · Tarjeta ${a.qr} · Emitido el ${new Date().toLocaleDateString('es-ES')}</p>
+        <p class="sub"><b>${esc(a.nombre)}</b> · ${esc(a.grupo)} · ${esc(etiqueta)} · Tarjeta ${a.qr} · Emitido el ${new Date().toLocaleDateString('es-ES')}</p>
         <div class="resumen"><div><b>${sesiones.length}</b>sesiones</div><div><b>${f.length}</b>respondidas</div><div><b>${ok}</b>aciertos</div><div><b>${f.length ? Math.round(ok / f.length * 100) : 0}%</b>acierto</div><div><b>${nota(ok, f.length)}</b>nota (0–10)</div></div>
         ${f.length ? `<h3>Por sesión</h3><table><thead><tr><th>Fecha</th><th>Sesión</th><th>Respondidas</th><th>Aciertos</th><th>%</th><th>Nota</th></tr></thead><tbody>${porSesion}</tbody></table>${evolucion}
         <h3>Detalle de respuestas</h3><table><thead><tr><th>Fecha</th><th>Pregunta</th><th>Su respuesta</th><th>Correcta</th><th></th></tr></thead><tbody>${detalle}</tbody></table>` : '<p>Todavía no hay respuestas registradas.</p>'}
@@ -886,7 +915,7 @@
     }
     $('btnInformePdf').addEventListener('click', () => {
       const lista = alumnosInforme(); if (!lista.length) return alert('No hay alumnos.');
-      $('informes').innerHTML = lista.map(htmlInforme).join('');
+      $('informes').innerHTML = lista.map(a => htmlInforme(a)).join('');
       document.body.classList.add('imprimir-informes');
       const titulo = document.title; document.title = lista.length === 1 ? `Informe ${lista[0].nombre}` : 'Informes CardScore';
       window.addEventListener('afterprint', () => { document.body.classList.remove('imprimir-informes'); document.title = titulo; $('informes').innerHTML = ''; }, { once: true });
@@ -948,7 +977,104 @@
     $('selSesionAnalisis').addEventListener('change', renderEstadisticas);
 
     /* ---------- Copia de seguridad ---------- */
-    $('btnCopiaDescargar').addEventListener('click', () => descargarArchivo(`cardscore_copia_${hoy()}.json`, JSON.stringify({ app: 'CardScore', tipo: 'copia', version: 1, fecha: new Date().toISOString(), estado: state }), 'application/json'));
+    const copiaJSON = () => JSON.stringify({ app: 'CardScore', tipo: 'copia', version: 1, fecha: new Date().toISOString(), estado: state });
+    $('btnCopiaDescargar').addEventListener('click', () => descargarArchivo(`cardscore_copia_${hoy()}.json`, copiaJSON(), 'application/json'));
+
+    /* ---------- Evaluaciones ---------- */
+    function pintarEvaluaciones() {
+      const usadas = [...new Set([...EVALUACIONES, state.evaluacion, ...state.historial.map(evalDe)])];
+      $('selEvalActual').innerHTML = usadas.map(e => `<option ${e === state.evaluacion ? 'selected' : ''}>${esc(e)}</option>`).join('');
+      $('selEvalVer').innerHTML = `<option value="*">Todo el curso</option>` + usadas.map(e => `<option ${e === state.verEvaluacion ? 'selected' : ''}>${esc(e)}</option>`).join('');
+      $('selEvalVer').value = state.verEvaluacion;
+      $('tituloAcumulado').textContent = 'Acumulado por tarjeta · ' + (state.verEvaluacion === '*' ? 'todo el curso' : state.verEvaluacion);
+    }
+    $('selEvalActual').addEventListener('change', e => { state.evaluacion = e.target.value; guardarLocal(); renderEstadisticas(); });
+    $('selEvalVer').addEventListener('change', e => { state.verEvaluacion = e.target.value; guardarLocal(); renderEstadisticas(); });
+    $('btnCerrarEval').addEventListener('click', async () => {
+      const i = EVALUACIONES.indexOf(state.evaluacion), sig = EVALUACIONES[i + 1];
+      if (!confirm(`¿Cerrar la ${state.evaluacion}?\n\n· La partida en curso se guarda en el historial.\n· Se guardan los datos en la carpeta del ordenador (si la has elegido).\n· Las nuevas sesiones contarán en: ${sig || 'la evaluación que elijas'}.\n\nNo se borra nada: podrás seguir viendo esta evaluación con «Ver».`)) return;
+      archivarSesion(); reiniciarPartida(); guardarEstado();
+      if (carpeta) await guardarEnCarpeta(true);
+      if (sig) state.evaluacion = sig;
+      state.verEvaluacion = state.evaluacion; guardarLocal(); renderTodo(); renderEstadisticas();
+    });
+
+    /* ---------- Carpeta en el ordenador (Chrome y Edge de escritorio) ----------
+       El permiso se guarda en el navegador; tras reiniciarlo, el primer guardado vuelve a pedir permiso con un clic. */
+    let carpeta = null;
+    const idb = (modo, valor) => new Promise((ok, mal) => {
+      const r = indexedDB.open('cardscore', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('k');
+      r.onerror = () => mal(r.error);
+      r.onsuccess = () => { const t = r.result.transaction('k', modo === 'get' ? 'readonly' : 'readwrite').objectStore('k');
+        const q = modo === 'get' ? t.get('carpeta') : t.put(valor, 'carpeta'); q.onsuccess = () => ok(q.result); q.onerror = () => mal(q.error); };
+    });
+    const nombreLimpio = n => String(n).replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80) || 'sin-nombre';
+    async function escribirArchivo(ruta, contenido) {
+      let dir = carpeta; const partes = ruta.split('/');
+      for (const p of partes.slice(0, -1)) dir = await dir.getDirectoryHandle(nombreLimpio(p), { create: true });
+      const w = await (await dir.getFileHandle(nombreLimpio(partes[partes.length - 1]), { create: true })).createWritable();
+      await w.write(contenido); await w.close();
+    }
+    async function permisoCarpeta(pedir) {
+      if (!carpeta?.queryPermission) return !!carpeta;
+      if (await carpeta.queryPermission({ mode: 'readwrite' }) === 'granted') return true;
+      return pedir && await carpeta.requestPermission({ mode: 'readwrite' }) === 'granted';
+    }
+    function estadoCarpeta(txt, error) { $('estadoCarpeta').textContent = txt; $('estadoCarpeta').style.color = error ? 'var(--err)' : 'var(--accent)'; }
+    async function elegirCarpeta() {
+      const base = await window.showDirectoryPicker({ id: 'cardscore', mode: 'readwrite', startIn: 'documents' });
+      carpeta = await base.getDirectoryHandle('CardScore', { create: true });
+      await idb('put', carpeta).catch(() => {});
+      estadoCarpeta(`Carpeta elegida: ${base.name}/CardScore`);
+    }
+    const resumenCsv = (alumnos, filas) => csv([['QR', 'Alumno', 'Grupo', 'Sesiones', 'Respondidas', 'Aciertos', 'Fallos', 'Porcentaje', 'Nota (0-10)'],
+      ...alumnos.map(a => { const f = filasDeAlumno(a, filas), ok = f.filter(x => x.ok).length;
+        return [a.qr, a.nombre, a.grupo, new Set(f.map(x => x.s.id)).size, f.length, ok, f.length - ok, (f.length ? Math.round(ok / f.length * 100) : 0) + '%', nota(ok, f.length)]; })]);
+    const detalleCsv = filas => csv([['Fecha', 'Sesion', 'QR', 'Alumno', 'Grupo', 'N pregunta', 'Pregunta', 'Respuesta', 'Correcta', 'Acierto'],
+      ...filas.map(f => [f.s.fecha.slice(0, 16).replace('T', ' '), f.s.titulo, f.qr, f.al.nombre, f.al.grupo, f.i + 1, f.p.pregunta, f.r, f.p.correcta, f.ok ? 1 : 0])]);
+    // Informe autónomo: se abre con doble clic y se imprime o guarda como PDF
+    const estiloInforme = () => [...document.styleSheets].filter(h => h.ownerNode?.tagName === 'STYLE').flatMap(h => { try { return [...h.cssRules]; } catch { return []; } }).map(r => r.cssText).filter(t => /^(\.informe|:root)/.test(t)).join('\n');
+    const paginaInforme = (a, filas, etiqueta) => `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Informe ${esc(a.nombre)} · ${esc(etiqueta)}</title>
+      <style>body{font-family:system-ui,sans-serif;max-width:800px;margin:24px auto;padding:0 16px}table{width:100%;border-collapse:collapse;text-align:left}${estiloInforme()}@media print{body{margin:0}}</style></head><body>${htmlInforme(a, filas, etiqueta)}</body></html>`;
+    async function guardarEnCarpeta(pedir) {
+      if (!('showDirectoryPicker' in window) && !carpeta) { estadoCarpeta('Este navegador no permite guardar en carpetas: usa Chrome o Edge en el ordenador, o «Descargar copia completa» en Firebase y Sala.', true); return false; }
+      try {
+        if (!carpeta) { if (!pedir) return false; await elegirCarpeta(); }
+        if (!await permisoCarpeta(pedir)) { estadoCarpeta('Falta permiso para escribir en la carpeta: pulsa «💾 Guardar ahora».', true); return false; }
+        estadoCarpeta('Guardando…');
+        const clases = [{ nombre: state.clase, alumnos: state.alumnos, sesiones: todasLasSesiones(false) },
+          ...Object.entries(state.clases).map(([n, c]) => ({ nombre: n, alumnos: c.alumnos, sesiones: c.historial }))];
+        let archivos = 0;
+        for (const c of clases) {
+          const porEval = new Map();
+          c.sesiones.forEach(x => { const e = evalDe(x); if (!porEval.has(e)) porEval.set(e, []); porEval.get(e).push(x); });
+          for (const [ev, ses] of porEval) {
+            const filas = filasDetalle(ses), ruta = `${c.nombre}/${ev}/`;
+            await escribirArchivo(ruta + 'resumen.csv', resumenCsv(c.alumnos, filas));
+            await escribirArchivo(ruta + 'detalle.csv', detalleCsv(filas));
+            await escribirArchivo(ruta + 'sesiones.json', JSON.stringify(ses, null, 2));
+            archivos += 3;
+            for (const a of c.alumnos) if (filasDeAlumno(a, filas).length) { await escribirArchivo(`${ruta}informes/${a.qr} ${a.nombre}.html`, paginaInforme(a, filas, `${ev} · ${c.nombre}`)); archivos++; }
+          }
+        }
+        await escribirArchivo(`copias/cardscore_copia_${hoy()}.json`, copiaJSON()); archivos++;
+        estadoCarpeta(`✔ Guardado el ${new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })} en la carpeta CardScore (${archivos} archivos).`);
+        return true;
+      } catch (e) {
+        if (e.name === 'AbortError') estadoCarpeta('No se ha elegido carpeta.', true);
+        else estadoCarpeta('⚠️ No se pudo guardar: ' + e.message, true);
+        return false;
+      }
+    }
+    $('btnElegirCarpeta').addEventListener('click', async () => { try { await elegirCarpeta(); await guardarEnCarpeta(true); } catch (e) { if (e.name !== 'AbortError') estadoCarpeta('⚠️ ' + e.message, true); } });
+    $('btnGuardarCarpeta').addEventListener('click', () => guardarEnCarpeta(true));
+    $('chkCarpetaAuto').checked = !!state.carpetaAuto;
+    $('chkCarpetaAuto').addEventListener('change', e => { state.carpetaAuto = e.target.checked; guardarLocal(); });
+    if (!('showDirectoryPicker' in window)) {
+      $('filaCarpeta').hidden = true;
+      estadoCarpeta('Este navegador no permite guardar en carpetas (solo Chrome y Edge de ordenador). Usa «Descargar copia completa» en Firebase y Sala y los botones CSV.', true);
+    } else idb('get').then(h => { if (h) { carpeta = h; estadoCarpeta('Carpeta: ' + h.name + ' (se pedirá permiso al guardar si hace falta)'); } }).catch(() => {});
     $('inputCopia').addEventListener('change', async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try {
