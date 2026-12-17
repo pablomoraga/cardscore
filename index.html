@@ -370,7 +370,7 @@
   <div id="informes"></div>
   <footer>
     © 2026 Pablo Moraga · CardScore. Uso educativo libre y sin ánimo de lucro
-    (<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.es" target="_blank" rel="noopener">licencia CC BY-NC 4.0</a>).
+    (<a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.es" target="_blank" rel="noopener">licencia CC BY-NC-ND 4.0</a>).
   </footer>
 
   <script>
@@ -910,7 +910,7 @@
         <div class="resumen"><div><b>${sesiones.length}</b>sesiones</div><div><b>${f.length}</b>respondidas</div><div><b>${ok}</b>aciertos</div><div><b>${f.length ? Math.round(ok / f.length * 100) : 0}%</b>acierto</div><div><b>${nota(ok, f.length)}</b>nota (0–10)</div></div>
         ${f.length ? `<h3>Por sesión</h3><table><thead><tr><th>Fecha</th><th>Sesión</th><th>Respondidas</th><th>Aciertos</th><th>%</th><th>Nota</th></tr></thead><tbody>${porSesion}</tbody></table>${evolucion}
         <h3>Detalle de respuestas</h3><table><thead><tr><th>Fecha</th><th>Pregunta</th><th>Su respuesta</th><th>Correcta</th><th></th></tr></thead><tbody>${detalle}</tbody></table>` : '<p>Todavía no hay respuestas registradas.</p>'}
-        <p class="pie">La nota es orientativa: 10 = 100 % de aciertos en las preguntas respondidas con CardScore. © 2026 Pablo Moraga · CC BY-NC 4.0</p>
+        <p class="pie">La nota es orientativa: 10 = 100 % de aciertos en las preguntas respondidas con CardScore. © 2026 Pablo Moraga · CC BY-NC-ND 4.0</p>
       </section>`;
     }
     $('btnInformePdf').addEventListener('click', () => {
