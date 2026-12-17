@@ -184,4 +184,4 @@ Librería externa: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-ge
 
 ---
 
-© 2026 Pablo Moraga · **Licencia [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.es)**: puedes usarlo, copiarlo y adaptarlo libremente con fines educativos citando al autor, pero no venderlo ni usarlo con fines comerciales.
+© 2026 Pablo Moraga · **Licencia [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.es)**: puedes usarlo y compartirlo tal cual con fines educativos citando al autor, pero no modificarlo, venderlo ni usarlo con fines comerciales.
